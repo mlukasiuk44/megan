@@ -1,0 +1,107 @@
+<!-- ============================================ -->
+<!-- templates/admin/timeline/team_create.html -->
+<!-- ============================================ -->
+{% extends "layout.html" %}
+
+{% block title %}Nowa Ekipa{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Nowa Ekipa Montażowa</h1>
+        <a href="{{ url_for('teams.teams_list') }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Powrót
+        </a>
+    </div>
+    
+    <div class="card">
+        <div class="card-body">
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                
+                <div class="mb-3">
+                    <label class="form-label">Nazwa ekipy *</label>
+                    <input type="text" name="name" class="form-control" required>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Kierownik</label>
+                            <input type="text" name="leader_name" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Telefon</label>
+                            <input type="text" name="leader_phone" class="form-control">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="mb-3">
+                            <label class="form-label">Email</label>
+                            <input type="email" name="leader_email" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Liczba osób</label>
+                            <input type="number" name="team_size" class="form-control" value="2" min="1">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Stawka dzienna (PLN)</label>
+                            <input type="number" name="daily_rate" class="form-control" step="0.01">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Specjalizacja</label>
+                    <select name="specialization" class="form-select">
+                        <option value="">-- Wybierz --</option>
+                        <option value="montaż kinowy">Montaż kinowy</option>
+                        <option value="sale koncertowe">Sale koncertowe</option>
+                        <option value="obiekty sportowe">Obiekty sportowe</option>
+                        <option value="uniwersalna">Uniwersalna</option>
+                    </select>
+                </div>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Typ pojazdu</label>
+                            <select name="vehicle_type" class="form-select">
+                                <option value="">-- Wybierz --</option>
+                                <option value="osobowy">Osobowy</option>
+                                <option value="bus">Bus</option>
+                                <option value="dostawczy">Dostawczy</option>
+                                <option value="ciężarowy">Ciężarowy</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="mb-3">
+                            <label class="form-label">Nr rejestracyjny</label>
+                            <input type="text" name="vehicle_registration" class="form-control">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">Uwagi</label>
+                    <textarea name="notes" class="form-control" rows="3"></textarea>
+                </div>
+                
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-save"></i> Zapisz ekipę
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

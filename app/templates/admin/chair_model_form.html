@@ -1,0 +1,125 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block styles %}
+<!-- Dodatkowe style, jeśli potrzebne -->
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ title }}</h1>
+    <a href="{{ url_for('admin.chair_models_list') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do Listy Modeli
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Dane Modelu Fotela</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+            {{ form.hidden_tag() }}
+            
+            <div class="row">
+                <div class="col-md-12 mb-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control") }}
+                    {% for error in form.name.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                {{ form.description.label(class="form-label") }}
+                {{ form.description(class="form-control", rows=5) }}
+                {% for error in form.description.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+            </div>
+            
+            <div class="mb-3">
+                {{ form.image.label(class="form-label") }}
+                {{ form.image(class="form-control") }}
+                {% for error in form.image.errors %}
+                    <div class="text-danger">{{ error }}</div>
+                {% endfor %}
+                <div class="form-text">Akceptowane formaty: JPG, PNG (max 5MB)</div>
+                
+                {% if model and model.image_path %}
+                <div class="mt-2">
+                    <p>Aktualne zdjęcie:</p>
+                    <img src="{{ url_for('static', filename='uploads/models/' + model.image_path) }}" 
+                         alt="{{ model.name }}" class="img-thumbnail" style="max-height: 200px;">
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                <a href="{{ url_for('admin.chair_models_list') }}" class="btn btn-outline-secondary">Anuluj</a>
+                {{ form.submit(class="btn btn-primary") }}
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if model %}
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Części dla tego modelu</h5>
+    </div>
+    <div class="card-body">
+        {% if model.parts.count() > 0 %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>Nazwa części</th>
+                        <th>Kategoria</th>
+                        <th>Ilość na fotel</th>
+                        <th>Typ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for model_part in model.parts %}
+                    <tr>
+                        <td>{{ model_part.part.name }}</td>
+                        <td>{{ model_part.part.category.name }}</td>
+                        <td>{{ model_part.quantity_per_chair }}</td>
+                        <td>
+                            {% if model_part.is_seat %}
+                                <span class="badge bg-info">Siedzisko</span>
+                            {% elif model_part.is_backrest %}
+                                <span class="badge bg-success">Oparcie</span>
+                            {% elif model_part.is_leg %}
+                                <span class="badge bg-warning">Noga</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inna</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        <a href="{{ url_for('admin.chair_model_parts', id=model.id) }}" class="btn btn-outline-primary mt-2">
+            <i class="fas fa-cogs me-1"></i> Zarządzaj częściami
+        </a>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i> Ten model nie ma jeszcze przypisanych części.
+        </div>
+        <a href="{{ url_for('admin.chair_model_parts', id=model.id) }}" class="btn btn-outline-primary">
+            <i class="fas fa-plus me-1"></i> Dodaj części do modelu
+        </a>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<!-- Dodatkowe skrypty, jeśli potrzebne -->
+{% endblock %}

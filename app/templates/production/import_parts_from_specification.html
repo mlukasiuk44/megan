@@ -1,0 +1,45 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ title }} - {{ project.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ title }}</h1>
+    <a href="{{ url_for('production.manual_parts_list', project_id=project.id) }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do listy części
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Specyfikacja części z projektu</h5>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info mb-4">
+            <i class="fas fa-info-circle me-2"></i> 
+            System spróbuje automatycznie wyodrębnić części ze specyfikacji.
+            Format oczekiwany: <strong>- Nazwa części - X szt.</strong>
+        </div>
+        
+        <div class="bg-light p-3 rounded mb-4">
+            <pre class="mb-0">{{ specification }}</pre>
+        </div>
+        
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <p>Po kliknięciu przycisku, system:</p>
+            <ul>
+                <li>Przeanalizuje specyfikację linijka po linijce</li>
+                <li>Wyodrębni nazwy części i ilości</li>
+                <li>Automatycznie przypisze kategorie na podstawie nazw</li>
+                <li>Pominie części, które już istnieją w projekcie</li>
+            </ul>
+            
+            <div class="d-grid">
+                {{ form.submit(class="btn btn-success btn-lg") }}
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

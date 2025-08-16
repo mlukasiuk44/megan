@@ -1,0 +1,182 @@
+{% extends "layout.html" %}
+
+{% block title %}Zamówienia części do zatwierdzenia{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Zamówienia części oczekujące na zatwierdzenie</h1>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Panel administratora
+    </a>
+</div>
+
+<!-- Lista zamówień -->
+{% if pending_orders %}
+    {% for order in pending_orders %}
+    <div class="card mb-4">
+        <div class="card-header bg-warning text-dark">
+            <div class="d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-shopping-cart me-2"></i>
+                    Zamówienie #{{ order.id }} - Projekt: {{ order.project.name }}
+                </h5>
+                <span class="badge bg-dark">
+                    {{ order.created_at.strftime('%d.%m.%Y %H:%M') }}
+                </span>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-6">
+                    <strong>Utworzył:</strong> {{ order.creator.username }}<br>
+                    <strong>Data:</strong> {{ order.created_at.strftime('%d.%m.%Y %H:%M') }}
+                </div>
+                <div class="col-md-6">
+                    <strong>Projekt:</strong> {{ order.project.name }}<br>
+                    <strong>Klient:</strong> {{ order.project.client_name }}
+                </div>
+            </div>
+
+            {% if order.notes %}
+            <div class="alert alert-info">
+                <strong>Uwagi do zamówienia:</strong><br>
+                {{ order.notes }}
+            </div>
+            {% endif %}
+
+            <!-- Części pogrupowane po dostawcach -->
+            {% set items_by_supplier = {} %}
+            {% for item in order.items %}
+                {% if item.part_type == 'manual' %}
+                    {% set part = item.get_manual_part() %}
+                    {% set supplier = part.supplier_name or 'Bez dostawcy' %}
+                {% else %}
+                    {% set part = item.get_standard_part() %}
+                    {% set supplier = part.supplier.name if part.supplier else 'Bez dostawcy' %}
+                {% endif %}
+                
+                {% if supplier not in items_by_supplier %}
+                    {% set _ = items_by_supplier.update({supplier: []}) %}
+                {% endif %}
+                {% set _ = items_by_supplier[supplier].append(item) %}
+            {% endfor %}
+
+            {% for supplier, items in items_by_supplier.items() %}
+            <div class="supplier-group mb-3">
+                <h6 class="text-primary">
+                    <i class="fas fa-truck me-2"></i>{{ supplier }}
+                </h6>
+                <table class="table table-sm">
+                    <thead>
+                        <tr>
+                            <th>Część</th>
+                            <th>Typ</th>
+                            <th>Ilość do zamówienia</th>
+                            <th>Ilość wymagana</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            {% if item.part_type == 'manual' %}
+                                {% set part = item.get_manual_part() %}
+                                <tr>
+                                    <td>{{ part.part_name }}</td>
+                                    <td><span class="badge bg-secondary">Ręczna</span></td>
+                                    <td><strong>{{ item.quantity }}</strong></td>
+                                    <td>{{ part.required_quantity }}</td>
+                                </tr>
+                            {% else %}
+                                {% set part = item.get_standard_part() %}
+                                <tr>
+                                    <td>{{ part.part.name }}</td>
+                                    <td><span class="badge bg-primary">Standardowa</span></td>
+                                    <td><strong>{{ item.quantity }}</strong></td>
+                                    <td>{{ part.required_quantity }}</td>
+                                </tr>
+                            {% endif %}
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endfor %}
+
+            <!-- Akcje -->
+            <div class="d-flex justify-content-end gap-2">
+                <button class="btn btn-success" data-bs-toggle="modal" 
+                        data-bs-target="#approveOrderModal{{ order.id }}">
+                    <i class="fas fa-check me-2"></i>Zatwierdź zamówienie
+                </button>
+                <button class="btn btn-danger" data-bs-toggle="modal" 
+                        data-bs-target="#rejectOrderModal{{ order.id }}">
+                    <i class="fas fa-times me-2"></i>Odrzuć
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal zatwierdzania -->
+    <div class="modal fade" id="approveOrderModal{{ order.id }}" tabindex="-1">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Zatwierdź zamówienie #{{ order.id }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="POST" action="{{ url_for('admin.approve_parts_order', order_id=order.id) }}">
+                    <div class="modal-body">
+                        <p>Po zatwierdzeniu:</p>
+                        <ul>
+                            <li>Części zostaną oznaczone jako "zamówione" w projekcie</li>
+                            <li>Ilości zamówione zostaną zaktualizowane</li>
+                            <li>Powiadomienie zostanie wysłane do zamawiającego</li>
+                        </ul>
+                        
+                        <div class="form-group">
+                            <label>Dodatkowe uwagi (opcjonalne):</label>
+                            <textarea name="admin_notes" class="form-control" rows="3"></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                        <button type="submit" class="btn btn-success">
+                            <i class="fas fa-check me-2"></i>Zatwierdź i wyślij
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal odrzucania -->
+    <div class="modal fade" id="rejectOrderModal{{ order.id }}" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Odrzuć zamówienie #{{ order.id }}</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form method="POST" action="{{ url_for('admin.reject_parts_order', order_id=order.id) }}">
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label>Powód odrzucenia:</label>
+                            <textarea name="rejection_reason" class="form-control" rows="3" required></textarea>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                        <button type="submit" class="btn btn-danger">
+                            <i class="fas fa-times me-2"></i>Odrzuć
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+{% else %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle me-2"></i>
+        Brak zamówień oczekujących na zatwierdzenie.
+    </div>
+{% endif %}
+{% endblock %}

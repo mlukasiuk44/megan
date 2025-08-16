@@ -1,0 +1,868 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block styles %}
+<style>
+.form-section {
+    background-color: #f8f9fa;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 25px;
+    border: 1px solid #dee2e6;
+}
+
+.form-section h4 {
+    color: #495057;
+    border-bottom: 2px solid #007bff;
+    padding-bottom: 10px;
+    margin-bottom: 20px;
+    font-weight: 600;
+}
+
+.config-group {
+    background-color: white;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 15px;
+    margin-bottom: 15px;
+}
+
+.config-group h5 {
+    color: #6c757d;
+    font-size: 1.1rem;
+    margin-bottom: 15px;
+    border-bottom: 1px solid #e9ecef;
+    padding-bottom: 8px;
+}
+
+.dimension-box {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 20px;
+    border-radius: 8px;
+    margin-bottom: 25px;
+}
+
+.dimension-box h4 {
+    color: white;
+    border-bottom: 2px solid rgba(255,255,255,0.3);
+}
+
+.dimension-box .form-label {
+    color: white;
+    font-weight: 500;
+}
+
+.quantity-box {
+    background: #e3f2fd;
+    border: 1px solid #2196f3;
+    padding: 15px;
+    border-radius: 4px;
+    margin-bottom: 15px;
+}
+
+.specification-preview {
+    background: #fff3cd;
+    border: 2px solid #ffc107;
+    padding: 15px;
+    border-radius: 4px;
+    margin-top: 20px;
+}
+
+.color-input-group {
+    border-left: 3px solid #28a745;
+    padding-left: 10px;
+    margin-bottom: 10px;
+}
+
+/* Numerowanie sekcji */
+.section-number {
+    display: inline-block;
+    width: 30px;
+    height: 30px;
+    background: #007bff;
+    color: white;
+    text-align: center;
+    line-height: 30px;
+    border-radius: 50%;
+    margin-right: 10px;
+    font-weight: bold;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">{{ title }}</h1>
+        <a href="{{ url_for('project.list') }}" class="btn btn-outline-primary">
+            <i class="fas fa-arrow-left me-1"></i> Powrót do listy
+        </a>
+    </div>
+
+    <form method="POST" enctype="multipart/form-data" id="projectForm">
+        {{ form.hidden_tag() }}
+        
+        <!-- SEKCJA 1: PODSTAWOWE INFORMACJE -->
+        <div class="form-section">
+            <h4><span class="section-number">1</span>Podstawowe informacje</h4>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control", required=true) }}
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.client_name.label(class="form-label") }}
+                    {{ form.client_name(class="form-control", required=true) }}
+                </div>
+            </div>
+            
+            <!-- NOWE: Dwa typy foteli -->
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Typ fotela główny</label>
+                    <input type="text" name="chair_type_primary" class="form-control" 
+                           placeholder="np. Model A-100">
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    <label class="form-label">Typ fotela dodatkowy (opcjonalnie)</label>
+                    <input type="text" name="chair_type_secondary" class="form-control" 
+                           placeholder="np. Model B-200">
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    {{ form.deadline.label(class="form-label") }}
+                    {{ form.deadline(class="form-control", required=true) }}
+                </div>
+                
+                <div class="col-md-4 mb-3">
+                    {{ form.priority.label(class="form-label") }}
+                    {{ form.priority(class="form-select") }}
+                </div>
+                
+                <div class="col-md-4 mb-3">
+                    <label class="form-label">Montaż</label>
+                    <select name="mounting_type" class="form-select">
+                        <option value="do_podlogi">Do podłogi</option>
+                        <option value="wolnostojace">Wolnostojące zestawy</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SEKCJA 2: WYMIARY FOTELA (BEZ OGRANICZEŃ) -->
+        <div class="dimension-box">
+            <h4><span class="section-number">2</span>Wymiary fotela</h4>
+            
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Moduł/Szerokość (cm)</label>
+                    <input type="number" name="chair_module_width" class="form-control" 
+                           placeholder="np. 55">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Głębokość (cm)</label>
+                    <input type="number" name="chair_depth" class="form-control" 
+                           placeholder="np. 80">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Wysokość całkowita (cm)</label>
+                    <input type="number" name="chair_height" class="form-control" 
+                           placeholder="np. 95">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Wysokość siedziska (cm)</label>
+                    <input type="number" name="chair_seat_height" class="form-control" 
+                           placeholder="np. 45">
+                </div>
+            </div>
+        </div>
+        
+        <!-- SEKCJA 3: ILOŚCI (BEZ OGRANICZEŃ) -->
+        <div class="form-section">
+            <h4><span class="section-number">3</span>Ilości</h4>
+            
+            <div class="quantity-box">
+                <div class="row">
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">1-osobowe</label>
+                        <input type="number" name="quantity_1person" class="form-control quantity-input" 
+                               value="0" data-seats="1">
+                    </div>
+                    
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">2-osobowe</label>
+                        <input type="number" name="quantity_2person" class="form-control quantity-input" 
+                               value="0" data-seats="2">
+                    </div>
+                    
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">3-osobowe</label>
+                        <input type="number" name="quantity_3person" class="form-control quantity-input" 
+                               value="0" data-seats="3">
+                    </div>
+                    
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">4-osobowe</label>
+                        <input type="number" name="quantity_4person" class="form-control quantity-input" 
+                               value="0" data-seats="4">
+                    </div>
+                    
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label">Straponteny</label>
+                        <input type="number" name="quantity_straponteny" class="form-control quantity-input" 
+                               value="0" data-seats="1">
+                    </div>
+                    
+                    <div class="col-md-2 mb-3">
+                        <label class="form-label fw-bold">SUMA MIEJSC</label>
+                        <input type="number" name="quantity" class="form-control bg-primary text-white" 
+                               readonly required>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SEKCJA 4: HALA (ZAKTUALIZOWANA) -->
+        <div class="form-section">
+            <h4><span class="section-number">4</span>Informacje o hali</h4>
+            
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Pochył widowni (%)</label>
+                    <input type="number" name="hall_slope_percentage" class="form-control" 
+                           value="0">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Liczba stopni</label>
+                    <input type="number" name="hall_steps_count" class="form-control" 
+                           placeholder="np. 5">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Wysokość stopnia (cm)</label>
+                    <input type="number" name="hall_step_height" class="form-control" 
+                           placeholder="np. 20">
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    <label class="form-label">Typ podłogi</label>
+                    <input type="text" name="hall_floor_type" class="form-control" 
+                           placeholder="np. beton, drewno, płyta knaufa">
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    <div class="form-check">
+                        {{ form.mounting_to_floor(class="form-check-input") }}
+                        {{ form.mounting_to_floor.label(class="form-check-label") }}
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SEKCJA 5: KONFIGURACJA KRZESŁA -->
+        <div class="form-section">
+            <h4><span class="section-number">5</span>Konfiguracja krzesła</h4>
+            
+            <!-- 1. STOPA -->
+            <div class="config-group">
+                <h5><i class="fas fa-circle me-2"></i>STOPA</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Typ stopy</label>
+                        <input type="text" name="foot_type" class="form-control" 
+                               placeholder="np. Standard, Chromowana">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Materiał</label>
+                        <select name="foot_material" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="metal">Metal</option>
+                            <option value="plastik">Plastik</option>
+                            <option value="guma">Guma</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Kolor</label>
+                        <input type="text" name="foot_color" class="form-control" 
+                               placeholder="np. czarny">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Ilość na fotel</label>
+                        <input type="number" name="foot_quantity" class="form-control" 
+                               value="4">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 2. NOGA -->
+            <div class="config-group">
+                <h5><i class="fas fa-grip-lines-vertical me-2"></i>NOGA</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Typ nogi</label>
+                        <input type="text" name="leg_type" class="form-control" 
+                               placeholder="np. Prosta, Łukowa">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Materiał</label>
+                        <select name="leg_material" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="metal">Metal</option>
+                            <option value="drewno">Drewno</option>
+                            <option value="aluminium">Aluminium</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Wysokość (cm)</label>
+                        <input type="number" name="leg_height" class="form-control">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Kolor</label>
+                        <input type="text" name="leg_color" class="form-control" 
+                               placeholder="np. srebrny">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 3. STELAŻ METALOWY -->
+            <div class="config-group">
+                <h5><i class="fas fa-project-diagram me-2"></i>STELAŻ METALOWY</h5>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Typ stelaża</label>
+                        <input type="text" name="metal_frame_type" class="form-control" 
+                               placeholder="np. Spawany, Skręcany">
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Powłoka</label>
+                        <select name="metal_frame_coating" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="proszkowa">Proszkowa</option>
+                            <option value="chrom">Chromowana</option>
+                            <option value="ocynk">Ocynkowana</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Kolor</label>
+                        <input type="text" name="metal_frame_color" class="form-control" 
+                               placeholder="np. czarny mat">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 4. BOCZEK -->
+            <div class="config-group">
+                <h5><i class="fas fa-align-left me-2"></i>BOCZEK</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Pozycja boczków</label>
+                        <select name="side_panel_position" class="form-select">
+                            <option value="">Brak</option>
+                            <option value="skrajne">Skrajne</option>
+                            <option value="wszystkie">Wszystkie</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Materiał</label>
+                        <select name="side_panel_material" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="sklejka">Sklejka</option>
+                            <option value="metal">Metal</option>
+                            <option value="tapicerowany">Tapicerowany</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Kolor</label>
+                        <input type="text" name="side_panel_color" class="form-control" 
+                               placeholder="np. buk">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Grubość (mm)</label>
+                        <input type="number" name="side_panel_thickness" class="form-control">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 5. PODŁOKIETNIK -->
+            <div class="config-group">
+                <h5><i class="fas fa-hand-paper me-2"></i>PODŁOKIETNIK</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Typ</label>
+                        <input type="text" name="armrest_type" class="form-control" 
+                               placeholder="np. Jan PU, City">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Materiał</label>
+                        <select name="armrest_material" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="drewno">Drewno</option>
+                            <option value="metal">Metal</option>
+                            <option value="tapicerowany">Tapicerowany</option>
+                            <option value="plastik">Plastik</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Kolor</label>
+                        <input type="text" name="armrest_color" class="form-control" 
+                               placeholder="np. czarny">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3 d-flex align-items-end">
+                        <div class="form-check">
+                            {{ form.armrest_insert(class="form-check-input") }}
+                            {{ form.armrest_insert.label(class="form-check-label") }}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 6. OPARCIE -->
+            <div class="config-group">
+                <h5><i class="fas fa-chair me-2"></i>OPARCIE</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Wysokość (cm)</label>
+                        <input type="number" name="backrest_height" class="form-control">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Typ</label>
+                        <select name="backrest_type" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="stałe">Stałe</option>
+                            <option value="ruchome">Ruchome</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Pianka</label>
+                        <input type="text" name="backrest_foam_type" class="form-control" 
+                               placeholder="np. lana">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Kolor</label>
+                        <input type="text" name="backrest_color" class="form-control">
+                    </div>
+                </div>
+                
+                <!-- Zagłówek w sekcji oparcia -->
+                <h6>Zagłówek</h6>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            {{ form.has_headrest(class="form-check-input") }}
+                            {{ form.has_headrest.label(class="form-check-label") }}
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="headrest_type" class="form-control form-control-sm" 
+                               placeholder="Typ zagłówka">
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="headrest_color" class="form-control form-control-sm" 
+                               placeholder="Kolor zagłówka">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 7. SIEDZISKO -->
+            <div class="config-group">
+                <h5><i class="fas fa-couch me-2"></i>SIEDZISKO</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Typ</label>
+                        <select name="seat_type" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="stałe">Stałe</option>
+                            <option value="ruchome">Ruchome</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Pianka</label>
+                        <input type="text" name="seat_foam_type" class="form-control" 
+                               placeholder="np. lana">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Szerokość (cm)</label>
+                        <input type="number" name="seat_width" class="form-control">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Głębokość (cm)</label>
+                        <input type="number" name="seat_depth" class="form-control">
+                    </div>
+                </div>
+                
+                <!-- Pozycja zawiasu - NOWE -->
+                <div class="row">
+                    <div class="col-md-6 mb-3">
+                        <label class="form-label">Pozycja zawiasu</label>
+                        <select name="seat_hinge_position" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="grawitacyjny">Grawitacyjny</option>
+                            <option value="sprezyna">Sprężyna</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <!-- Spowalniacz -->
+                <h6>Spowalniacz</h6>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-check">
+                            <input type="checkbox" name="seat_retarder_required" class="form-check-input">
+                            <label class="form-check-label">Ze spowalniaczem</label>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="seat_retarder_type" class="form-control form-control-sm" 
+                               placeholder="Typ spowalniacza">
+                    </div>
+                    <div class="col-md-4">
+                        <input type="text" name="seat_retarder_brand" class="form-control form-control-sm" 
+                               placeholder="Marka spowalniacza">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 8. TKANINA + PRZESZYCIE -->
+            <div class="config-group">
+                <h5><i class="fas fa-palette me-2"></i>TKANINA + PRZESZYCIE</h5>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Rodzaj tkaniny</label>
+                        <input type="text" name="fabric_type" class="form-control" 
+                               placeholder="np. Aquaclean Mystic 11">
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Kod koloru</label>
+                        <input type="text" name="fabric_color_code" class="form-control" 
+                               placeholder="np. #2345">
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Wzór przeszycia</label>
+                        <input type="text" name="stitching_pattern" class="form-control" 
+                               placeholder="np. jak na zdjęciu JT">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 9. LAMINOWANIE -->
+            <div class="config-group">
+                <h5><i class="fas fa-layer-group me-2"></i>LAMINOWANIE</h5>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <div class="form-check">
+                            <input type="checkbox" name="lamination_required" class="form-check-input">
+                            <label class="form-check-label">Wymaga laminowania</label>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Typ</label>
+                        <select name="lamination_type" class="form-select">
+                            <option value="">-- Wybierz --</option>
+                            <option value="matowe">Matowe</option>
+                            <option value="błyszczące">Błyszczące</option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Obszary</label>
+                        <input type="text" name="lamination_areas" class="form-control" 
+                               placeholder="np. oparcie, siedzisko">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 10. AKCESORIA -->
+            <div class="config-group">
+                <h5><i class="fas fa-plus-circle me-2"></i>AKCESORIA</h5>
+                <div class="row">
+                    <div class="col-md-4 mb-3">
+                        <label class="form-label">Uchwyty na kubki (RĘCZNIE)</label>
+                        <input type="text" name="cup_holders_custom" class="form-control" 
+                               placeholder="Wpisz rodzaj uchwytów">
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <div class="form-check">
+                            {{ form.has_table(class="form-check-input") }}
+                            {{ form.has_table.label(class="form-check-label") }}
+                        </div>
+                        <input type="text" name="table_type" class="form-control form-control-sm mt-2" 
+                               placeholder="Typ stolika">
+                    </div>
+                    
+                    <div class="col-md-4 mb-3">
+                        <div class="form-check">
+                            {{ form.has_writing_pad(class="form-check-input") }}
+                            {{ form.has_writing_pad.label(class="form-check-label") }}
+                        </div>
+                        <input type="text" name="writing_pad_type" class="form-control form-control-sm mt-2" 
+                               placeholder="Typ pulpitu">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 11. NUMERACJA -->
+            <div class="config-group">
+                <h5><i class="fas fa-sort-numeric-up me-2"></i>NUMERACJA</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-check mb-2">
+                            {{ form.has_seat_numbers(class="form-check-input") }}
+                            {{ form.has_seat_numbers.label(class="form-check-label") }}
+                        </div>
+                        <div class="row" id="seat_numbers_config" style="display: none;">
+                            <div class="col-md-6">
+                                {{ form.seat_number_type(class="form-select form-select-sm") }}
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" name="seat_number_location" class="form-control form-control-sm" 
+                                       placeholder="Lokalizacja">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <div class="form-check mb-2">
+                            {{ form.has_row_numbers(class="form-check-input") }}
+                            {{ form.has_row_numbers.label(class="form-check-label") }}
+                        </div>
+                        <div class="row" id="row_numbers_config" style="display: none;">
+                            <div class="col-md-6">
+                                {{ form.row_number_type(class="form-select form-select-sm") }}
+                            </div>
+                            <div class="col-md-6">
+                                <input type="text" name="row_number_location" class="form-control form-control-sm" 
+                                       placeholder="Lokalizacja">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 12. KARTONY -->
+            <div class="config-group">
+                <h5><i class="fas fa-box me-2"></i>KARTONY</h5>
+                <div class="row">
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Typ opakowania</label>
+                        <input type="text" name="packaging_type" class="form-control" 
+                               placeholder="np. Karton zbiorczy">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Ilość kartonów</label>
+                        <input type="number" name="packaging_quantity" class="form-control">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Wymiary (cm)</label>
+                        <input type="text" name="packaging_size" class="form-control" 
+                               placeholder="100x60x40">
+                    </div>
+                    
+                    <div class="col-md-3 mb-3">
+                        <label class="form-label">Max waga (kg)</label>
+                        <input type="number" name="packaging_weight_limit" class="form-control">
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 13. KOLORY -->
+            <div class="config-group">
+                <h5><i class="fas fa-paint-brush me-2"></i>KOLORY</h5>
+                
+                <div class="color-input-group">
+                    <label class="form-label">Kolory elementów metalowych</label>
+                    <textarea name="metal_colors" class="form-control" rows="2" 
+                              placeholder="np. Nogi: czarny, Stelaż: srebrny, Śruby: ocynk"></textarea>
+                </div>
+                
+                <div class="color-input-group">
+                    <label class="form-label">Kolory elementów drewnianych</label>
+                    <textarea name="wood_colors" class="form-control" rows="2" 
+                              placeholder="np. Podłokietniki: buk, Stoliki: dąb"></textarea>
+                </div>
+                
+                <div class="color-input-group">
+                    <label class="form-label">Kolory elementów plastikowych</label>
+                    <textarea name="plastic_colors" class="form-control" rows="2" 
+                              placeholder="np. Osłony: szary, Uchwyty: czarny"></textarea>
+                </div>
+                
+                <div class="color-input-group">
+                    <label class="form-label">Kolory tkanin</label>
+                    <textarea name="fabric_colors" class="form-control" rows="2" 
+                              placeholder="np. Siedzisko: niebieski, Oparcie: szary"></textarea>
+                </div>
+            </div>
+        </div>
+        
+        <!-- SEKCJA 6: SPECYFIKACJA CZĘŚCI -->
+        <div class="form-section">
+            <h4><span class="section-number">6</span>Specyfikacja części do produkcji</h4>
+            
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i>
+                <strong>WAŻNE:</strong> Ta specyfikacja będzie widoczna w karcie produkcyjnej. 
+                Na jej podstawie produkcja będzie dodawać części do zamówienia.
+            </div>
+            
+            {{ form.manual_parts_specification.label(class="form-label") }}
+            <textarea name="manual_parts_specification" class="form-control" rows="15" 
+                      placeholder="Wpisz dokładną listę części potrzebnych do produkcji.
+Każdą część zapisz w nowej linii w formacie: - Nazwa części - ilość szt.
+
+Przykład:
+- Rama siedziska stalowa - 100 szt.
+- Pianka siedziska T25 - 100 szt.
+- Mechanizm składania typ A - 100 szt.
+- Śruby M8x40 - 400 szt.
+- Podkładki stalowe fi8 - 800 szt.
+- Noga metalowa prosta 45cm - 200 szt.
+- Stopa regulowana chromowana - 400 szt.
+- Tkanina Aquaclean Mystic 11 - 250 mb
+- Stelaż spawany proszkowany czarny - 100 szt.
+- Boczek sklejka bukowa 18mm - 20 szt.
+itd."></textarea>
+        </div>
+        
+        <!-- SEKCJA 7: DODATKOWE UWAGI -->
+        <div class="form-section">
+            <h4><span class="section-number">7</span>Dodatkowe informacje</h4>
+            {{ form.additional_notes(class="form-control", rows=4) }}
+        </div>
+        
+        <!-- SEKCJA 8: PLIKI -->
+        <div class="form-section">
+            <h4><span class="section-number">8</span>Pliki</h4>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.hall_plan.label(class="form-label") }}
+                    {{ form.hall_plan(class="form-control") }}
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.technical_drawing_path.label(class="form-label") }}
+                    {{ form.technical_drawing_path(class="form-control") }}
+                </div>
+            </div>
+        </div>
+        
+        <!-- PODSUMOWANIE SPECYFIKACJI -->
+        <div class="specification-preview">
+            <h5><i class="fas fa-eye me-2"></i>Podgląd specyfikacji</h5>
+            <div id="specificationSummary" class="mt-3">
+                <p class="text-muted">Wypełnij formularz aby zobaczyć podsumowanie...</p>
+            </div>
+        </div>
+        
+        <!-- PRZYCISKI -->
+        <div class="d-grid gap-2 d-md-block mt-4">
+            {{ form.submit(class="btn btn-primary btn-lg") }}
+            <a href="{{ url_for('project.list') }}" class="btn btn-secondary btn-lg">Anuluj</a>
+        </div>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Automatyczne sumowanie ilości
+    const quantityInputs = document.querySelectorAll('.quantity-input');
+    const totalQuantity = document.querySelector('input[name="quantity"]');
+    
+    function updateTotalQuantity() {
+        let total = 0;
+        quantityInputs.forEach(input => {
+            const seats = parseInt(input.dataset.seats) || 1;
+            const quantity = parseInt(input.value) || 0;
+            total += quantity * seats;
+        });
+        totalQuantity.value = total;
+    }
+    
+    quantityInputs.forEach(input => {
+        input.addEventListener('input', updateTotalQuantity);
+    });
+    
+    // Toggle dla numeracji
+    const hasSeatNumbers = document.getElementById('has_seat_numbers');
+    const seatNumbersConfig = document.getElementById('seat_numbers_config');
+    
+    hasSeatNumbers?.addEventListener('change', function() {
+        seatNumbersConfig.style.display = this.checked ? 'flex' : 'none';
+    });
+    
+    const hasRowNumbers = document.getElementById('has_row_numbers');
+    const rowNumbersConfig = document.getElementById('row_numbers_config');
+    
+    hasRowNumbers?.addEventListener('change', function() {
+        rowNumbersConfig.style.display = this.checked ? 'flex' : 'none';
+    });
+    
+    // Generowanie podglądu specyfikacji
+    function updateSpecificationPreview() {
+        const summary = document.getElementById('specificationSummary');
+        let html = '<ul class="list-unstyled">';
+        
+        // Pobierz wartości z formularza
+        const footType = document.querySelector('[name="foot_type"]').value;
+        const legType = document.querySelector('[name="leg_type"]').value;
+        const frameType = document.querySelector('[name="metal_frame_type"]').value;
+        
+        if (footType) html += `<li>✓ Stopa: ${footType}</li>`;
+        if (legType) html += `<li>✓ Noga: ${legType}</li>`;
+        if (frameType) html += `<li>✓ Stelaż: ${frameType}</li>`;
+        
+        html += '</ul>';
+        summary.innerHTML = html;
+    }
+    
+    // Aktualizuj podgląd przy zmianach
+    document.querySelectorAll('input, select, textarea').forEach(element => {
+        element.addEventListener('change', updateSpecificationPreview);
+    });
+    
+    // Inicjalizacja
+    updateTotalQuantity();
+});
+</script>
+{% endblock %}

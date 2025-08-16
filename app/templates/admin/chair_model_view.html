@@ -1,0 +1,156 @@
+{% extends "layout.html" %}
+
+{% block title %}Podgląd Modelu Fotela - {{ model.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Model Fotela: {{ model.name }}</h1>
+    <div>
+        <a href="{{ url_for('admin.chair_models_list') }}" class="btn btn-outline-secondary me-2">
+            <i class="fas fa-arrow-left me-1"></i> Powrót
+        </a>
+        <a href="{{ url_for('admin.chair_model_edit', id=model.id) }}" class="btn btn-outline-primary">
+            <i class="fas fa-edit me-1"></i> Edytuj
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Informacje Podstawowe</h5>
+            </div>
+            <div class="card-body">
+                {% if model.image_path %}
+                <div class="text-center mb-4">
+                    <img src="{{ url_for('static', filename='uploads/models/' + model.image_path) }}" 
+                         alt="{{ model.name }}" class="img-fluid rounded" style="max-height: 200px;">
+                </div>
+                {% else %}
+                <div class="text-center mb-4 bg-light p-4 rounded">
+                    <i class="fas fa-chair fa-5x text-secondary"></i>
+                    <p class="mt-2 text-muted">Brak zdjęcia</p>
+                </div>
+                {% endif %}
+                
+                <p><strong>ID:</strong> {{ model.id }}</p>
+                <p><strong>Nazwa:</strong> {{ model.name }}</p>
+                <p><strong>Data utworzenia:</strong> {{ model.created_at.strftime('%Y-%m-%d') }}</p>
+                <p><strong>Liczba projektów:</strong> {{ model.projects.count() }}</p>
+                <p><strong>Liczba części:</strong> {{ model.parts.count() }}</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Opis</h5>
+            </div>
+            <div class="card-body">
+                {% if model.description %}
+                <p>{{ model.description }}</p>
+                {% else %}
+                <p class="text-muted">Brak opisu dla tego modelu.</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Części Modelu</h5>
+                <a href="{{ url_for('admin.chair_model_parts', id=model.id) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="fas fa-cogs me-1"></i> Zarządzaj częściami
+                </a>
+            </div>
+            <div class="card-body">
+                {% if model.parts.count() > 0 %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Nazwa części</th>
+                                <th>Kategoria</th>
+                                <th>Ilość na fotel</th>
+                                <th>Typ</th>
+                                <th>Dostawca</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for model_part in model.parts %}
+                            <tr>
+                                <td>{{ model_part.part.name }}</td>
+                                <td>{{ model_part.part.category.name }}</td>
+                                <td>{{ model_part.quantity_per_chair }}</td>
+                                <td>
+                                    {% if model_part.is_seat %}
+                                        <span class="badge bg-info">Siedzisko</span>
+                                    {% elif model_part.is_backrest %}
+                                        <span class="badge bg-success">Oparcie</span>
+                                    {% elif model_part.is_leg %}
+                                        <span class="badge bg-warning">Noga</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Inna</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ model_part.part.supplier.name }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i> Ten model nie ma jeszcze przypisanych części.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+{% if model.projects.count() > 0 %}
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Projekty używające tego modelu</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nazwa projektu</th>
+                        <th>Ilość</th>
+                        <th>Status</th>
+                        <th>Termin</th>
+                        <th>Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for project in model.projects %}
+                    <tr>
+                        <td>{{ project.id }}</td>
+                        <td>{{ project.name }}</td>
+                        <td>{{ project.quantity }}</td>
+                        <td>
+                            <span class="badge status-badge status-{{ project.status }}">
+                                {{ project.status|capitalize }}
+                            </span>
+                        </td>
+                        <td>{{ project.deadline.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-eye"></i>
+                            </a>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endif %}
+{% endblock %}

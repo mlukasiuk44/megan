@@ -1,0 +1,216 @@
+{% extends "layout.html" %}
+
+{% block title %}Przypisz Ekipę - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+    .assignment-form {
+        background: white;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .project-info {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 30px;
+    }
+    
+    .existing-assignments {
+        background: #f8f9fa;
+        padding: 20px;
+        border-radius: 8px;
+        margin-top: 30px;
+    }
+    
+    .assignment-item {
+        background: white;
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 10px;
+        border-left: 4px solid #007bff;
+    }
+    
+    .date-badge {
+        background: #e9ecef;
+        padding: 5px 10px;
+        border-radius: 15px;
+        font-size: 14px;
+        margin-right: 10px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Przypisz Ekipę do Projektu</h1>
+        <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left"></i> Powrót do projektu
+        </a>
+    </div>
+    
+    <div class="project-info">
+        <h4>{{ project.name }}</h4>
+        <div class="row mt-3">
+            <div class="col-md-3">
+                <small>Klient:</small><br>
+                <strong>{{ project.client_name or 'Brak danych' }}</strong>
+            </div>
+            <div class="col-md-3">
+                <small>Ilość:</small><br>
+                <strong>{{ project.quantity }} szt.</strong>
+            </div>
+            <div class="col-md-3">
+                <small>Termin:</small><br>
+                <strong>{{ project.deadline.strftime('%d.%m.%Y') if project.deadline else 'Brak' }}</strong>
+            </div>
+            <div class="col-md-3">
+                <small>Status:</small><br>
+                <strong>{{ project.get_status_display() }}</strong>
+            </div>
+        </div>
+    </div>
+    
+    <div class="assignment-form">
+        <h5 class="mb-4">Nowe przypisanie ekipy</h5>
+        
+        <form method="POST">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label class="form-label">Wybierz ekipę *</label>
+                        <select name="team_id" class="form-select" required>
+                            <option value="">-- Wybierz ekipę --</option>
+                            {% for team in teams %}
+                            <option value="{{ team.id }}">
+                                {{ team.name }} ({{ team.team_size }} osób)
+                                {% if team.specialization %} - {{ team.specialization }}{% endif %}
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label class="form-label">Data rozpoczęcia *</label>
+                        <input type="date" name="start_date" class="form-control" required>
+                    </div>
+                </div>
+                
+                <div class="col-md-3">
+                    <div class="mb-3">
+                        <label class="form-label">Data zakończenia *</label>
+                        <input type="date" name="end_date" class="form-control" required>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">Lokalizacja</label>
+                        <input type="text" name="location" class="form-control" 
+                               placeholder="np. Warszawa, ul. Przykładowa 1">
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">Osoba kontaktowa</label>
+                        <input type="text" name="contact_person" class="form-control" 
+                               placeholder="np. Jan Kowalski">
+                    </div>
+                </div>
+                
+                <div class="col-md-4">
+                    <div class="mb-3">
+                        <label class="form-label">Telefon kontaktowy</label>
+                        <input type="text" name="contact_phone" class="form-control" 
+                               placeholder="np. 123 456 789">
+                    </div>
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                <label class="form-label">Uwagi</label>
+                <textarea name="notes" class="form-control" rows="3" 
+                          placeholder="Dodatkowe informacje..."></textarea>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">
+                <i class="fas fa-save"></i> Przypisz ekipę
+            </button>
+        </form>
+    </div>
+    
+    {% if existing_assignments %}
+    <div class="existing-assignments">
+        <h5 class="mb-3">Istniejące przypisania</h5>
+        
+        {% for assignment in existing_assignments %}
+        <div class="assignment-item">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>{{ assignment.team_name }}</strong>
+                    <div class="mt-2">
+                        <span class="date-badge">
+                            <i class="fas fa-calendar-alt"></i> 
+                            {{ assignment.start_date.strftime('%d.%m.%Y') }} - 
+                            {{ assignment.end_date.strftime('%d.%m.%Y') }}
+                        </span>
+                        {% if assignment.location %}
+                        <span class="date-badge">
+                            <i class="fas fa-map-marker-alt"></i> {{ assignment.location }}
+                        </span>
+                        {% endif %}
+                        <span class="badge bg-{{ 'success' if assignment.status == 'completed' else 'primary' }}">
+                            {{ assignment.status }}
+                        </span>
+                    </div>
+                </div>
+                <form method="POST" action="{{ url_for('teams.cancel_assignment', assignment_id=assignment.id) }}"
+                      style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"
+                            onclick="return confirm('Czy na pewno chcesz anulować to przypisanie?')">
+                        <i class="fas fa-times"></i> Anuluj
+                    </button>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Ustaw minimalną datę na dzisiaj
+document.addEventListener('DOMContentLoaded', function() {
+    const today = new Date().toISOString().split('T')[0];
+    document.querySelector('input[name="start_date"]').setAttribute('min', today);
+    document.querySelector('input[name="end_date"]').setAttribute('min', today);
+    
+    // Automatycznie ustaw datę końcową przy zmianie daty początkowej
+    document.querySelector('input[name="start_date"]').addEventListener('change', function() {
+        const startDate = this.value;
+        const endDateInput = document.querySelector('input[name="end_date"]');
+        endDateInput.setAttribute('min', startDate);
+        if (!endDateInput.value || endDateInput.value < startDate) {
+            // Domyślnie 3 dni montażu
+            const end = new Date(startDate);
+            end.setDate(end.getDate() + 2);
+            endDateInput.value = end.toISOString().split('T')[0];
+        }
+    });
+});
+</script>
+{% endblock %}

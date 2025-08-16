@@ -1,0 +1,169 @@
+{% extends "layout.html" %}
+
+{% block title %}Zarchiwizowane Projekty{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Zarchiwizowane Projekty</h1>
+    <a href="{{ url_for('project.list') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do aktywnych projektów
+    </a>
+</div>
+
+{% if projects %}
+<div class="row">
+    {% for project in projects %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card project-card archived-card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">{{ project.name }}</h5>
+                <div class="d-flex align-items-center">
+                    <span class="badge status-badge status-{{ project.status }} me-2">{{ project.status|capitalize }}</span>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" id="dropdownMenuButton{{ project.id }}" data-bs-toggle="dropdown" aria-expanded="false">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="dropdownMenuButton{{ project.id }}">
+                            <li><a class="dropdown-item" href="{{ url_for('project.details', id=project.id) }}">
+                                <i class="fas fa-eye me-2"></i> Szczegóły
+                            </a></li>
+                            <li><a class="dropdown-item unarchive-project" href="{{ url_for('project.unarchive', id=project.id) }}">
+                                <i class="fas fa-box-open me-2"></i> Przywróć z archiwum
+                            </a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item text-danger delete-project" href="{{ url_for('project.delete', id=project.id) }}">
+                                <i class="fas fa-trash-alt me-2"></i> Usuń
+                            </a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="d-flex mb-3">
+                    {% if project.image_path %}
+                    <img src="{{ url_for('static', filename='uploads/models/' + project.image_path) }}" 
+                         alt="{{ project.chair_model.name }}" class="model-thumbnail me-3">
+                    {% else %}
+                    <div class="model-thumbnail me-3 bg-light d-flex align-items-center justify-content-center">
+                        <i class="fas fa-chair fa-2x text-secondary"></i>
+                    </div>
+                    {% endif %}
+                    
+                    <div>
+                        <p class="mb-1"><strong>Model:</strong> {{ project.chair_model.name }}</p>
+                        <p class="mb-1"><strong>Ilość:</strong> {{ project.quantity }}</p>
+                        <p class="mb-0"><strong>Termin:</strong> {{ project.deadline.strftime('%Y-%m-%d') }}</p>
+                    </div>
+                </div>
+                
+                {% if project.status in ['approved', 'in_progress', 'completed'] %}
+                <div class="mb-3">
+                    <div class="progress-label d-flex justify-content-between">
+                        <span>Ukończenie</span>
+                        <span>{{ project.completion_percentage() }}%</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar" role="progressbar" 
+                             style="width: {{ project.completion_percentage() }}%;" 
+                             aria-valuenow="{{ project.completion_percentage() }}" 
+                             aria-valuemin="0" aria-valuemax="100"
+                             data-progress="{{ project.completion_percentage() }}">
+                            {{ project.completion_percentage() }}%
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-primary">
+                        <i class="fas fa-eye me-1"></i> Zobacz Szczegóły
+                    </a>
+                </div>
+            </div>
+            <div class="card-footer text-muted d-flex justify-content-between">
+                <span>Utworzono: {{ project.created_at.strftime('%Y-%m-%d') }}</span>
+                <span><i class="fas fa-archive text-muted me-1"></i> Zarchiwizowano</span>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal do potwierdzenia usuwania -->
+<div class="modal fade" id="deleteProjectModal" tabindex="-1" aria-labelledby="deleteProjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteProjectModalLabel">Potwierdzenie usunięcia</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Czy na pewno chcesz usunąć ten projekt? Ta operacja jest nieodwracalna.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <a href="#" id="confirmDelete" class="btn btn-danger">Usuń</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal do potwierdzenia przywracania -->
+<div class="modal fade" id="unarchiveProjectModal" tabindex="-1" aria-labelledby="unarchiveProjectModalLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="unarchiveProjectModalLabel">Potwierdzenie przywrócenia</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        Czy na pewno chcesz przywrócić ten projekt z archiwum? Projekt będzie ponownie widoczny na liście aktywnych projektów.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+        <a href="#" id="confirmUnarchive" class="btn btn-primary">Przywróć</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% else %}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle me-2"></i> Brak zarchiwizowanych projektów.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Obsługa modalu do usuwania
+    const deleteLinks = document.querySelectorAll('.delete-project');
+    deleteLinks.forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const deleteUrl = this.getAttribute('href');
+            const confirmDeleteBtn = document.querySelector('#confirmDelete');
+            confirmDeleteBtn.setAttribute('href', deleteUrl);
+            
+            const deleteModal = new bootstrap.Modal(document.getElementById('deleteProjectModal'));
+            deleteModal.show();
+        });
+    });
+    
+    // Obsługa modalu do przywracania z archiwum
+    const unarchiveLinks = document.querySelectorAll('.unarchive-project');
+    unarchiveLinks.forEach(link => {
+        link.addEventListener('click', function(e) {
+            e.preventDefault();
+            const unarchiveUrl = this.getAttribute('href');
+            const confirmUnarchiveBtn = document.querySelector('#confirmUnarchive');
+            confirmUnarchiveBtn.setAttribute('href', unarchiveUrl);
+            
+            const unarchiveModal = new bootstrap.Modal(document.getElementById('unarchiveProjectModal'));
+            unarchiveModal.show();
+        });
+    });
+});
+</script>
+{% endblock %}

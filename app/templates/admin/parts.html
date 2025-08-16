@@ -1,0 +1,190 @@
+{% extends "layout.html" %}
+
+{% block title %}Zarządzanie częściami{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Zarządzanie częściami</h1>
+    <div>
+        <a href="{{ url_for('admin.part_categories_list') }}" class="btn btn-outline-primary me-2">
+            <i class="fas fa-tags me-1"></i> Kategorie części
+        </a>
+        <a href="{{ url_for('admin.part_create') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i> Dodaj część
+        </a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Lista części</h5>
+    </div>
+    <div class="card-body">
+        {% if parts %}
+        <div class="table-responsive">
+            <table class="table table-striped" id="partsTable">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nazwa części</th>
+                        <th>Kategoria</th>
+                        <th>Dostawca</th>
+                        <th>Ilość na stanie</th>
+                        <th>Data utworzenia</th>
+                        <th>Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+    {% for part in parts %}
+    <tr>
+        <td>{{ part.id }}</td>
+        <td>{{ part.name }}</td>
+        <td>
+            <span class="badge {% if part.category.name == 'Drewno' %}bg-success{% elif part.category.name == 'Metal' %}bg-secondary{% elif part.category.name == 'Pianka' %}bg-info{% else %}bg-dark{% endif %}">
+                {{ part.category.name }}
+            </span>
+        </td>
+        <td>
+            {% if part.supplier %}
+                {{ part.supplier.name }}
+            {% else %}
+                <span class="text-muted">Nie przypisano</span>
+            {% endif %}
+        </td>
+        <td>{{ part.stock_quantity }}</td>
+        <td>{{ part.created_at.strftime('%Y-%m-%d') }}</td>
+        <td>
+            <a href="{{ url_for('admin.part_edit', id=part.id) }}" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-edit"></i>
+            </a>
+            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deletePartModal{{ part.id }}">
+                <i class="fas fa-trash"></i>
+            </button>
+        </td>
+    </tr>
+    {% endfor %}
+</tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i> Brak części w bazie danych.
+            <a href="{{ url_for('admin.part_create') }}" class="alert-link">Dodaj pierwszą część</a>.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Filtrowanie i wyszukiwanie</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label for="categoryFilter" class="form-label">Filtruj według kategorii:</label>
+                <select class="form-select" id="categoryFilter">
+                    <option value="">Wszystkie kategorie</option>
+                    {% for category in categories %}
+                    <option value="{{ category.name }}">{{ category.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6 mb-3">
+                <label for="supplierFilter" class="form-label">Filtruj według dostawcy:</label>
+                <select class="form-select" id="supplierFilter">
+                    <option value="">Wszyscy dostawcy</option>
+                    {% for supplier in suppliers %}
+                    <option value="{{ supplier.name }}">{{ supplier.name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+        <div class="mb-3">
+            <label for="searchInput" class="form-label">Wyszukaj część:</label>
+            <input type="text" class="form-control" id="searchInput" placeholder="Wprowadź nazwę części...">
+        </div>
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Statystyki części</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4 mb-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Łączna liczba części</h5>
+                        <p class="h2 text-primary">{{ parts|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Liczba kategorii</h5>
+                        <p class="h2 text-success">{{ categories|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 mb-3">
+                <div class="card bg-light">
+                    <div class="card-body text-center">
+                        <h5 class="card-title">Liczba dostawców</h5>
+                        <p class="h2 text-info">{{ suppliers|length }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const categoryFilter = document.getElementById('categoryFilter');
+        const supplierFilter = document.getElementById('supplierFilter');
+        const searchInput = document.getElementById('searchInput');
+        const partsTable = document.getElementById('partsTable');
+        
+        if (categoryFilter && supplierFilter && searchInput && partsTable) {
+            // Filtrowanie po kategorii
+            categoryFilter.addEventListener('change', filterParts);
+            
+            // Filtrowanie po dostawcy
+            supplierFilter.addEventListener('change', filterParts);
+            
+            // Wyszukiwanie po nazwie
+            searchInput.addEventListener('input', filterParts);
+            
+            function filterParts() {
+                const categoryValue = categoryFilter.value.toLowerCase();
+                const supplierValue = supplierFilter.value.toLowerCase();
+                const searchValue = searchInput.value.toLowerCase();
+                
+                const rows = partsTable.getElementsByTagName('tbody')[0].getElementsByTagName('tr');
+                
+                for (let i = 0; i < rows.length; i++) {
+                    const row = rows[i];
+                    const name = row.getElementsByTagName('td')[1].textContent.toLowerCase();
+                    const category = row.getElementsByTagName('td')[2].textContent.toLowerCase();
+                    const supplier = row.getElementsByTagName('td')[3].textContent.toLowerCase();
+                    
+                    const matchesCategory = !categoryValue || category.includes(categoryValue);
+                    const matchesSupplier = !supplierValue || supplier.includes(supplierValue);
+                    const matchesSearch = !searchValue || name.includes(searchValue);
+                    
+                    if (matchesCategory && matchesSupplier && matchesSearch) {
+                        row.style.display = '';
+                    } else {
+                        row.style.display = 'none';
+                    }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

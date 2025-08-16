@@ -1,0 +1,271 @@
+/* Main styles for Chair Production Management System */
+
+body {
+    background-color: #f8f9fa;
+}
+
+/* Card styling */
+.card {
+    border-radius: 0.5rem;
+    margin-bottom: 1.5rem;
+}
+
+.card-header {
+    border-radius: 0.5rem 0.5rem 0 0;
+}
+
+/* Project card styles */
+.project-card {
+    transition: all 0.2s ease-in-out;
+}
+
+.project-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+}
+
+/* Status badges */
+.status-badge {
+    font-size: 0.8rem;
+    padding: 0.35rem 0.65rem;
+}
+
+.status-submitted {
+    background-color: #ffc107;
+}
+
+.status-approved {
+    background-color: #198754;
+}
+
+.status-in-progress {
+    background-color: #0d6efd;
+}
+
+.status-completed {
+    background-color: #20c997;
+}
+
+.status-rejected {
+    background-color: #dc3545;
+}
+
+/* Progress bars */
+.progress {
+    height: 1.25rem;
+    border-radius: 0.25rem;
+}
+
+.progress-thin {
+    height: 0.5rem;
+}
+
+.progress-label {
+    font-size: 0.75rem;
+    margin-bottom: 0.25rem;
+}
+
+/* Parts table */
+.parts-table th {
+    background-color: #f1f3f5;
+}
+
+.parts-table .part-quantity-col {
+    width: 150px;
+}
+
+.parts-table .part-status-col {
+    width: 120px;
+}
+
+/* Forms styling */
+.form-control:focus {
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+}
+
+.btn-primary {
+    background-color: #0d6efd;
+    border-color: #0d6efd;
+}
+
+.btn-primary:hover {
+    background-color: #0b5ed7;
+    border-color: #0a58ca;
+}
+
+/* Dashboard stats */
+.stats-card {
+    text-align: center;
+    padding: 1.5rem;
+}
+
+.stats-number {
+    font-size: 2.5rem;
+    font-weight: bold;
+    margin-bottom: 0.5rem;
+}
+
+.stats-label {
+    font-size: 1rem;
+    text-transform: uppercase;
+    color: #6c757d;
+}
+
+/* Navbar customization */
+.navbar-brand {
+    font-weight: bold;
+}
+
+/* Production card */
+.production-card {
+    border-left: 4px solid #0d6efd;
+}
+
+.production-card-header {
+    background-color: #e9ecef;
+    font-weight: bold;
+}
+
+/* Part status indicators */
+.part-status {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.part-status-pending {
+    background-color: #6c757d;
+}
+
+.part-status-approved {
+    background-color: #198754;
+}
+
+.part-status-ordered {
+    background-color: #0d6efd;
+}
+
+.part-status-received {
+    background-color: #20c997;
+}
+
+/* Notification badge */
+.notification-badge {
+    position: absolute;
+    top: 0;
+    right: 0;
+    transform: translate(25%, -25%);
+}
+
+/* Image thumbnails */
+.model-thumbnail {
+    width: 100px;
+    height: 100px;
+    object-fit: cover;
+    border-radius: 0.25rem;
+}
+
+/* Login page styling */
+.login-page {
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+    .stats-number {
+        font-size: 1.75rem;
+    }
+    
+    .model-thumbnail {
+        width: 60px;
+        height: 60px;
+    }
+    
+    .card-title {
+        font-size: 1.25rem;
+    }
+}
+
+/* Category styles */
+.category-badge-drewno {
+    background-color: #8B4513;
+}
+
+.category-badge-metal {
+    background-color: #708090;
+}
+
+.category-badge-pianka {
+    background-color: #87CEEB;
+}
+
+.category-badge-tkanina {
+    background-color: #9932CC;
+}
+
+.category-badge-plastik {
+    background-color: #20B2AA;
+}
+
+/* Any additional categories */
+.category-badge-inne {
+    background-color: #696969;
+}
+
+.parts-category-header {
+    padding: 8px;
+    border-radius: 4px;
+    background-color: #f8f9fa;
+    margin-top: 20px;
+    margin-bottom: 10px;
+}
+
+.parts-category-section:first-child .parts-category-header {
+    margin-top: 0;
+}
+
+.category-card {
+    border: 1px solid #dee2e6;
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.category-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* Style dla miniaturek modeli */
+.model-thumbnail {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.model-thumbnail-sm {
+    width: 40px;
+    height: 40px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Style dla statusów */
+.status-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.status-submitted { background-color: #17a2b8; color: white; }
+.status-approved { background-color: #007bff; color: white; }
+.status-in_progress { background-color: #ffc107; color: black; }
+.status-completed { background-color: #28a745; color: white; }
+.status-rejected { background-color: #dc3545; color: white; }
+.status-pending { background-color: #6c757d; color: white; }
+.status-ordered { background-color: #20c997; color: white; }
+.status-received { background-color: #28a745; color: white; }

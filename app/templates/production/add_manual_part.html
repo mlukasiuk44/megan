@@ -1,0 +1,165 @@
+<!---add_manual_parts.html-->
+{% extends "layout.html" %}
+
+{% block title %}{{ title }} - {{ project.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ title }} do projektu: {{ project.name }}</h1>
+    <a href="{{ url_for('production.manual_parts_list', project_id=project.id) }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do listy części
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Formularz dodawania części</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="mb-3">
+                {{ form.part_name.label(class="form-label") }}
+                {{ form.part_name(class="form-control", autofocus=True) }}
+                {% if form.part_name.errors %}
+                <div class="text-danger">
+                    {% for error in form.part_name.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                <small class="form-text text-muted">
+                    Wpisz dokładną nazwę części zgodną ze specyfikacją
+                </small>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.category.label(class="form-label") }}
+                    {{ form.category(class="form-control") }}
+                    {% if form.category.errors %}
+                    <div class="text-danger">
+                        {% for error in form.category.errors %}
+                        <small>{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    <small class="form-text text-muted">
+                        Opcjonalnie - pomaga w organizacji części
+                    </small>
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.supplier_name.label(class="form-label") }}
+                    {{ form.supplier_name(class="form-control") }}
+                    {% if form.supplier_name.errors %}
+                    <div class="text-danger">
+                        {% for error in form.supplier_name.errors %}
+                        <small>{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.required_quantity.label(class="form-label") }}
+                    {{ form.required_quantity(class="form-control") }}
+                    {% if form.required_quantity.errors %}
+                    <div class="text-danger">
+                        {% for error in form.required_quantity.errors %}
+                        <small>{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.unit_price.label(class="form-label") }}
+                    <div class="input-group">
+                        {{ form.unit_price(class="form-control") }}
+                        <span class="input-group-text">PLN</span>
+                    </div>
+                    {% if form.unit_price.errors %}
+                    <div class="text-danger">
+                        {% for error in form.unit_price.errors %}
+                        <small>{{ error }}</small>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+                    <small class="form-text text-muted">
+                        Opcjonalnie - można dodać później
+                    </small>
+                </div>
+            </div>
+            
+            <div class="mb-3">
+                {{ form.notes.label(class="form-label") }}
+                {{ form.notes(class="form-control") }}
+                {% if form.notes.errors %}
+                <div class="text-danger">
+                    {% for error in form.notes.errors %}
+                    <small>{{ error }}</small>
+                    {% endfor %}
+                </div>
+                {% endif %}
+            </div>
+            
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i> 
+                Dodana część będzie wymagała zatwierdzenia przez administratora
+                zanim będzie można ją zamówić.
+            </div>
+            
+            <div class="d-grid">
+                {{ form.submit(class="btn btn-primary") }}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Pomocnicza lista kategorii -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Sugerowane kategorie</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <h6><i class="fas fa-tree me-1" style="color: #8B4513;"></i> Drewno</h6>
+                <ul class="small">
+                    <li>Elementy drewniane</li>
+                    <li>Sklejka</li>
+                    <li>Płyty</li>
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6><i class="fas fa-cog me-1" style="color: #708090;"></i> Metal</h6>
+                <ul class="small">
+                    <li>Ramy stalowe</li>
+                    <li>Śruby, podkładki</li>
+                    <li>Mechanizmy</li>
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6><i class="fas fa-couch me-1" style="color: #87CEEB;"></i> Pianka</h6>
+                <ul class="small">
+                    <li>Pianki tapicerskie</li>
+                    <li>Gąbki</li>
+                    <li>Wypełnienia</li>
+                </ul>
+            </div>
+            <div class="col-md-3">
+                <h6><i class="fas fa-scroll me-1" style="color: #DDA0DD;"></i> Tkanina</h6>
+                <ul class="small">
+                    <li>Materiały obiciowe</li>
+                    <li>Tkaniny</li>
+                    <li>Skóry</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

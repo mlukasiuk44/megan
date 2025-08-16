@@ -1,0 +1,543 @@
+{% extends "layout.html" %}
+
+{% block title %}Panel administracyjny{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Panel administracyjny</h1>
+    <div>
+        <span class="text-muted">Ostatnia aktualizacja: {{ now.strftime('%d.%m.%Y %H:%M') }}</span>
+    </div>
+</div>
+
+<!-- Pending Items Alert -->
+<!-- Pending Items Alert -->
+{% set total_pending = pending_projects + pending_parts + pending_manual_parts + pending_orders_count %}
+{% if total_pending > 0 %}
+<div class="alert alert-warning alert-dismissible fade show mb-4" role="alert">
+    <i class="fas fa-exclamation-triangle me-2"></i>
+    <strong>Elementy oczekujące na zatwierdzenie:</strong>
+    <ul class="mb-0 mt-2">
+        {% if pending_projects > 0 %}
+        <li><a href="{{ url_for('admin.pending_projects') }}" class="alert-link">{{ pending_projects }} projektów</a></li>
+        {% endif %}
+        {% if pending_parts > 0 %}
+        <li><a href="{{ url_for('admin.pending_parts') }}" class="alert-link">{{ pending_parts }} części z katalogu</a></li>
+        {% endif %}
+        {% if pending_manual_parts > 0 %}
+        <li><a href="{{ url_for('admin.pending_manual_parts') }}" class="alert-link">{{ pending_manual_parts }} części ręcznych</a></li>
+        {% endif %}
+        {% if pending_orders_count > 0 %}
+        <li><a href="{{ url_for('admin.pending_parts_orders') }}" class="alert-link">
+            <strong>{{ pending_orders_count }} zamówień części</strong>
+        </a></li>
+        {% endif %}
+    </ul>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<!-- Alert o opóźnieniach w produkcji -->
+{% if delayed_stages > 0 %}
+<div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+    <i class="fas fa-exclamation-circle me-2"></i>
+    <strong>Uwaga!</strong> Wykryto <strong>{{ delayed_stages }}</strong> opóźnień w harmonogramach produkcji.
+    <a href="{{ url_for('timeline.dashboard') }}" class="alert-link ms-2">Zobacz szczegóły</a>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+</div>
+{% endif %}
+
+<!-- Statistics Cards - pierwszy rząd -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Użytkownicy</h6>
+                        <h2 class="mb-0">{{ users_count }}</h2>
+                    </div>
+                    <i class="fas fa-users fa-2x opacity-75"></i>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <a href="{{ url_for('admin.users_list') }}" class="text-white text-decoration-none">
+                    Zarządzaj <i class="fas fa-arrow-circle-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-success">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Części</h6>
+                        <h2 class="mb-0">{{ parts_count }}</h2>
+                    </div>
+                    <i class="fas fa-cogs fa-2x opacity-75"></i>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <a href="{{ url_for('admin.parts_list') }}" class="text-white text-decoration-none">
+                    Zarządzaj <i class="fas fa-arrow-circle-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-info">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Modele krzeseł</h6>
+                        <h2 class="mb-0">{{ models_count }}</h2>
+                    </div>
+                    <i class="fas fa-chair fa-2x opacity-75"></i>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <a href="{{ url_for('admin.chair_models_list') }}" class="text-white text-decoration-none">
+                    Zarządzaj <i class="fas fa-arrow-circle-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-white bg-warning">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Projekty</h6>
+                        <h2 class="mb-0">{{ projects_count }}</h2>
+                    </div>
+                    <i class="fas fa-project-diagram fa-2x opacity-75"></i>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <a href="{{ url_for('project.list') }}" class="text-white text-decoration-none">
+                    Zobacz wszystkie <i class="fas fa-arrow-circle-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Drugi rząd - Faktury i Produkcja -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-white bg-danger">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Faktury</h6>
+                        <h2 class="mb-0">{{ invoices_count|default(0) }}</h2>
+                    </div>
+                    <i class="fas fa-file-invoice fa-2x opacity-75"></i>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <a href="{{ url_for('admin.invoices') }}" class="text-white text-decoration-none">
+                    Zarządzaj <i class="fas fa-arrow-circle-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-dark bg-light">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Do weryfikacji</h6>
+                        <h2 class="mb-0 text-warning">{{ pending_invoices|default(0) }}</h2>
+                    </div>
+                    <i class="fas fa-exclamation-triangle fa-2x text-warning opacity-75"></i>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent border-0">
+                <a href="{{ url_for('admin.invoices', status='draft') }}" class="text-dark text-decoration-none">
+                    Sprawdź <i class="fas fa-arrow-circle-right"></i>
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-primary">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-1">Harmonogramy</h6>
+                        <h3 class="mb-0 text-primary">{{ active_schedules_count|default(0) }}</h3>
+                        <small class="text-muted">Aktywne</small>
+                    </div>
+                    <i class="fas fa-calendar-alt fa-2x text-primary opacity-25"></i>
+                </div>
+                <hr>
+                <div class="d-flex justify-content-between">
+                    <small class="text-danger">
+                        <i class="fas fa-exclamation-triangle"></i> {{ delayed_stages|default(0) }} opóźnień
+                    </small>
+                    <small class="text-warning">
+                        <i class="fas fa-clock"></i> {{ projects_without_schedule|default(0) }} bez planu
+                    </small>
+                </div>
+            </div>
+            <div class="card-footer bg-transparent">
+                <a href="{{ url_for('timeline.dashboard') }}" class="btn btn-sm btn-primary w-100">
+                    <i class="fas fa-chart-gantt me-1"></i> Zarządzaj harmonogramami
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card text-dark bg-light">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="card-title mb-0">Koszty całkowite</h6>
+                        <h3 class="mb-0 text-danger">{{ "{:,.0f}".format(total_invoice_costs|default(0)) }}</h3>
+                        <small class="text-muted">PLN</small>
+                    </div>
+                    <i class="fas fa-money-bill-wave fa-2x text-danger opacity-75"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Actions - rozszerzone -->
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Szybkie akcje</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3 mb-3">
+                <h6>Zatwierdzanie</h6>
+                <div class="d-grid gap-2">
+
+                    <a href="{{ url_for('admin.pending_parts_orders') }}" 
+           class="btn {% if pending_orders_count > 0 %}btn-danger{% else %}btn-outline-danger{% endif %}">
+            <i class="fas fa-shopping-cart me-2"></i>
+            Zamówienia części
+            {% if pending_orders_count > 0 %}
+                <span class="badge bg-white text-danger ms-2">{{ pending_orders_count }}</span>
+            {% endif %}
+        </a>
+                    <a href="{{ url_for('admin.pending_projects') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-clipboard-check me-2"></i>
+                        Oczekujące projekty
+                        {% if pending_projects > 0 %}
+                            <span class="badge bg-danger ms-2">{{ pending_projects }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('admin.pending_parts') }}" class="btn btn-outline-success">
+                        <i class="fas fa-check-circle me-2"></i>
+                        Części z katalogu
+                        {% if pending_parts > 0 %}
+                            <span class="badge bg-danger ms-2">{{ pending_parts }}</span>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('admin.pending_manual_parts') }}" class="btn btn-outline-warning">
+                        <i class="fas fa-hand-paper me-2"></i>
+                        Części ręczne
+                        {% if pending_manual_parts > 0 %}
+                            <span class="badge bg-danger ms-2">{{ pending_manual_parts }}</span>
+                        {% endif %}
+                    </a>
+                </div>
+            </div>
+            
+            <div class="col-md-3 mb-3">
+                <h6>Zarządzanie</h6>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('admin.user_create') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-user-plus me-2"></i>Dodaj użytkownika
+                    </a>
+                    <a href="{{ url_for('admin.part_create') }}" class="btn btn-outline-success">
+                        <i class="fas fa-plus-circle me-2"></i>Dodaj część
+                    </a>
+                    <a href="{{ url_for('admin.supplier_create') }}" class="btn btn-outline-info">
+                        <i class="fas fa-truck me-2"></i>Dodaj dostawcę
+                    </a>
+                </div>
+            </div>
+            
+            <div class="col-md-3 mb-3">
+                <h6>Produkcja i Harmonogramy</h6>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('timeline.dashboard') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-calendar-alt me-2"></i>Panel harmonogramów
+                    </a>
+                    <a href="{{ url_for('timeline.calendar_view') }}" class="btn btn-outline-info">
+                        <i class="fas fa-calendar me-2"></i>Kalendarz produkcji
+                    </a>
+                    <a href="{{ url_for('timeline.gantt_view') }}" class="btn btn-outline-success">
+                        <i class="fas fa-chart-gantt me-2"></i>Wykres Gantta
+                    </a>
+                </div>
+            </div>
+            
+            <div class="col-md-3 mb-3">
+                <h6>Finanse i Raporty</h6>
+                <div class="d-grid gap-2">
+                    <a href="{{ url_for('admin.costs_summary') }}" class="btn btn-outline-success">
+                        <i class="fas fa-chart-line me-2"></i>Podsumowanie kosztów
+                    </a>
+                    <a href="{{ url_for('admin.financial_report') }}" class="btn btn-outline-primary">
+                        <i class="fas fa-file-invoice-dollar me-2"></i>Raport rentowności
+                    </a>
+                    <a href="{{ url_for('timeline.reports') }}" class="btn btn-outline-warning">
+                        <i class="fas fa-chart-bar me-2"></i>Raporty produkcji
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Financial Summary - rozszerzone -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Podsumowanie finansowe</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-6">
+                        <p class="text-muted mb-1">Łączne koszty projektów:</p>
+                        <h4 class="text-danger">{{ "%.2f"|format(total_costs) }} PLN</h4>
+                    </div>
+                    <div class="col-6">
+                        <p class="text-muted mb-1">Szacowany zysk:</p>
+                        <h4 class="text-success">{{ "%.2f"|format(total_costs * 0.3) }} PLN</h4>
+                    </div>
+                </div>
+                <hr>
+                <div class="d-flex gap-2">
+                    <a href="{{ url_for('admin.costs_summary') }}" class="btn btn-sm btn-primary">
+                        Zobacz szczegóły <i class="fas fa-arrow-right ms-1"></i>
+                    </a>
+                    <a href="{{ url_for('admin.invoices') }}" class="btn btn-sm btn-danger">
+                        Faktury <i class="fas fa-file-invoice ms-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">Ostatnie faktury</h5>
+                <a href="{{ url_for('admin.invoices') }}" class="btn btn-sm btn-outline-primary">
+                    Zobacz wszystkie
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_invoices %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Numer</th>
+                                <th>Projekt</th>
+                                <th>Kwota</th>
+                                <th>Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for invoice in recent_invoices[:5] %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('admin.invoice_details', id=invoice.id) }}">
+                                        {{ invoice.invoice_number[:15] }}...
+                                    </a>
+                                </td>
+                                <td>{{ invoice.project.name[:20] }}...</td>
+                                <td>{{ "%.2f"|format(invoice.total_amount) }} PLN</td>
+                                <td>
+                                    <span class="badge bg-{{ invoice.get_status_color() }}">
+                                        {{ invoice.get_status_display() }}
+                                    </span>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p class="text-muted mb-0">Brak faktur w systemie.</p>
+                <a href="{{ url_for('admin.invoices') }}" class="btn btn-sm btn-primary mt-2">
+                    Dodaj pierwszą fakturę
+                </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Project Costs Modal -->
+<div class="modal fade" id="projectCostsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Wybierz projekt</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Wybierz projekt, dla którego chcesz zarządzać kosztami:</p>
+                <div class="list-group">
+                    {% for project in approved_projects %}
+                    <a href="{{ url_for('admin.project_costs', project_id=project.id) }}" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">{{ project.name }}</h6>
+                                <small class="text-muted">Klient: {{ project.client_name }}</small>
+                            </div>
+                            <span class="badge bg-primary rounded-pill">{{ project.quantity }} szt.</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Project Financials Modal -->
+<div class="modal fade" id="projectFinancialsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Wybierz projekt - Finanse</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Wybierz projekt, dla którego chcesz zobaczyć podsumowanie finansowe:</p>
+                <div class="list-group">
+                    {% for project in approved_projects %}
+                    <a href="{{ url_for('admin.project_financials', project_id=project.id) }}" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">{{ project.name }}</h6>
+                                <small class="text-muted">
+                                    Klient: {{ project.client_name }} | 
+                                    Kod: {{ project.project_code|default('Brak kodu') }}
+                                </small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-primary rounded-pill">{{ project.quantity }} szt.</span>
+                                {% if project.financials %}
+                                <br>
+                                <small class="text-{{ 'success' if project.financials.profit > 0 else 'danger' }}">
+                                    {{ "{:,.0f}".format(project.financials.profit) }} PLN
+                                </small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Project Schedule Modal -->
+<div class="modal fade" id="projectScheduleModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Wybierz projekt - Harmonogram</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Wybierz projekt, dla którego chcesz utworzyć harmonogram:</p>
+                <div class="list-group">
+                    {% for project in approved_projects %}
+                    {% if not project.schedule %}
+                    <a href="{{ url_for('timeline.project_schedule', project_id=project.id) }}" 
+                       class="list-group-item list-group-item-action">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <h6 class="mb-1">{{ project.name }}</h6>
+                                <small class="text-muted">
+                                    Klient: {{ project.client_name }} | 
+                                    Termin: {{ project.deadline.strftime('%d.%m.%Y') }}
+                                </small>
+                            </div>
+                            <div class="text-end">
+                                <span class="badge bg-warning">Brak harmonogramu</span>
+                            </div>
+                        </div>
+                    </a>
+                    {% endif %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Quick Upload Invoice Modal -->
+<div class="modal fade" id="uploadInvoiceQuickModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Szybkie dodawanie faktury</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.upload_invoice') }}" enctype="multipart/form-data">
+                {{ csrf_token() }}
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Projekt *</label>
+                        <select name="project_id" class="form-select" required>
+                            <option value="">Wybierz projekt</option>
+                            {% for project in approved_projects %}
+                            <option value="{{ project.id }}">
+                                {{ project.name }} ({{ project.project_code|default('Brak kodu') }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Numer faktury *</label>
+                        <input type="text" name="invoice_number" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data faktury *</label>
+                        <input type="date" name="invoice_date" class="form-control" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Skan faktury</label>
+                        <input type="file" name="invoice_file" class="form-control" accept=".pdf,.jpg,.jpeg,.png">
+                        <div class="form-check mt-2">
+                            <input type="checkbox" name="auto_ocr" class="form-check-input" id="autoOcrQuick" checked>
+                            <label class="form-check-label" for="autoOcrQuick">
+                                Automatycznie rozpoznaj tekst (OCR)
+                            </label>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-upload me-2"></i>Dodaj fakturę
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,95 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ title }} - {{ project.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ title }}</h1>
+    <a href="{{ url_for('production.manual_parts_list', project_id=project.id) }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do listy części
+    </a>
+</div>
+
+{% if parts_by_supplier %}
+<form method="POST">
+    <div class="row">
+        {% for supplier_name, parts in parts_by_supplier.items() %}
+        <div class="col-md-6 mb-4">
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="card-title mb-0">
+                        <i class="fas fa-truck me-2"></i>{{ supplier_name }}
+                        <span class="badge bg-primary float-end">{{ parts|length }} części</span>
+                    </h5>
+                </div>
+                <div class="card-body">
+                    <input type="hidden" name="supplier_name" value="{{ supplier_name }}">
+                    
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm">
+                            <thead>
+                                <tr>
+                                    <th width="40">
+                                        <input type="checkbox" class="form-check-input select-all" 
+                                               data-supplier="{{ supplier_name|replace(' ', '_') }}">
+                                    </th>
+                                    <th>Część</th>
+                                    <th>Ilość</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for part in parts %}
+                                <tr>
+                                    <td>
+                                        <input type="checkbox" class="form-check-input part-checkbox supplier-{{ supplier_name|replace(' ', '_') }}"
+                                               name="selected_parts" value="{{ part.id }}">
+                                    </td>
+                                    <td>{{ part.part_name }}</td>
+                                    <td>{{ part.required_quantity }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-warning w-100" 
+                            onclick="return confirmOrder('{{ supplier_name }}')">
+                        <i class="fas fa-shopping-cart me-2"></i>Zamów wybrane
+                    </button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</form>
+{% else %}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle me-2"></i> 
+    Brak zatwierdzonych części do zamówienia.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Select all checkbox functionality
+document.querySelectorAll('.select-all').forEach(function(checkbox) {
+    checkbox.addEventListener('change', function() {
+        const supplier = this.dataset.supplier;
+        const checkboxes = document.querySelectorAll('.supplier-' + supplier);
+        checkboxes.forEach(function(cb) {
+            cb.checked = checkbox.checked;
+        });
+    });
+});
+
+function confirmOrder(supplier) {
+    const checkedBoxes = document.querySelectorAll('input[name="selected_parts"]:checked');
+    if (checkedBoxes.length === 0) {
+        alert('Wybierz co najmniej jedną część do zamówienia.');
+        return false;
+    }
+    return confirm(`Czy na pewno chcesz oznaczyć ${checkedBoxes.length} części jako zamówione u dostawcy ${supplier}?`);
+}
+</script>
+{% endblock %}

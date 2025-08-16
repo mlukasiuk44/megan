@@ -1,0 +1,378 @@
+{% extends "layout.html" %}
+
+{% block title %}Zamów części - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.order-container {
+    max-width: 1200px;
+    margin: 0 auto;
+}
+
+.supplier-section {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 1px solid #dee2e6;
+}
+
+.supplier-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #f0f0f0;
+    margin-bottom: 15px;
+}
+
+.supplier-name {
+    font-size: 1.2rem;
+    font-weight: 600;
+    color: #2c3e50;
+}
+
+.part-selection-item {
+    display: flex;
+    align-items: center;
+    padding: 12px;
+    margin-bottom: 8px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.part-selection-item:hover {
+    background: #e9ecef;
+}
+
+.part-selection-item.selected {
+    background: #e3f2fd;
+    border: 2px solid #2196F3;
+}
+
+.part-checkbox {
+    width: 20px;
+    height: 20px;
+    margin-right: 15px;
+    cursor: pointer;
+}
+
+.part-details {
+    flex: 1;
+}
+
+.part-name {
+    font-weight: 600;
+    color: #212529;
+    margin-bottom: 4px;
+}
+
+.part-meta {
+    font-size: 0.85rem;
+    color: #6c757d;
+}
+
+.quantity-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.quantity-input {
+    width: 80px;
+    text-align: center;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    padding: 5px;
+}
+
+.order-summary {
+    position: sticky;
+    top: 20px;
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    border: 2px solid #007bff;
+    box-shadow: 0 4px 12px rgba(0,123,255,0.1);
+}
+
+.summary-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #007bff;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.summary-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-size: 0.9rem;
+}
+
+.summary-total {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #007bff;
+    padding-top: 10px;
+    border-top: 2px solid #e9ecef;
+    margin-top: 10px;
+}
+
+.no-parts-message {
+    text-align: center;
+    padding: 40px;
+    color: #6c757d;
+}
+
+.order-notes {
+    margin-top: 20px;
+}
+
+.order-notes textarea {
+    width: 100%;
+    min-height: 100px;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 10px;
+    resize: vertical;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="order-container">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Zamów części dla projektu: {{ project.name }}</h1>
+        <a href="{{ url_for('production.card', project_id=project.id) }}" 
+           class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Powrót
+        </a>
+    </div>
+
+    <form id="orderForm" method="POST" action="{{ url_for('production.create_parts_order', project_id=project.id) }}">
+        <div class="row">
+            <!-- Lista części po dostawcach -->
+            <div class="col-lg-8">
+                {% set parts_by_supplier = {} %}
+                
+                <!-- Grupuj części standardowe po dostawcach -->
+                {% for part in project.parts %}
+                    {% if part.status == 'approved' %}
+                        {% set supplier_name = part.supplier.name if part.supplier else (part.part.supplier.name if part.part.supplier else 'Bez dostawcy') %}
+                        {% if supplier_name not in parts_by_supplier %}
+                            {% set _ = parts_by_supplier.update({supplier_name: []}) %}
+                        {% endif %}
+                        {% set _ = parts_by_supplier[supplier_name].append({'type': 'standard', 'data': part}) %}
+                    {% endif %}
+                {% endfor %}
+                
+                <!-- Grupuj części ręczne po dostawcach -->
+                {% for part in project.manual_parts %}
+                    {% if part.status == 'approved' %}
+                        {% set supplier_name = part.supplier_name or 'Bez dostawcy' %}
+                        {% if supplier_name not in parts_by_supplier %}
+                            {% set _ = parts_by_supplier.update({supplier_name: []}) %}
+                        {% endif %}
+                        {% set _ = parts_by_supplier[supplier_name].append({'type': 'manual', 'data': part}) %}
+                    {% endif %}
+                {% endfor %}
+
+                {% if parts_by_supplier %}
+                    {% for supplier_name, parts in parts_by_supplier.items() %}
+                    <div class="supplier-section">
+                        <div class="supplier-header">
+                            <div class="supplier-name">
+                                <i class="fas fa-truck me-2"></i>{{ supplier_name }}
+                            </div>
+                            <div>
+                                <button type="button" class="btn btn-sm btn-outline-primary" 
+                                        onclick="selectAllSupplier('{{ supplier_name }}')">
+                                    Zaznacz wszystkie
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="parts-list">
+                            {% for part_info in parts %}
+                            {% set part = part_info.data %}
+                            {% set is_manual = part_info.type == 'manual' %}
+                            <div class="part-selection-item" data-supplier="{{ supplier_name }}">
+                                <input type="checkbox" 
+                                       class="part-checkbox" 
+                                       name="selected_parts[]" 
+                                       value="{{ 'manual_' if is_manual else 'standard_' }}{{ part.id }}"
+                                       data-part-name="{{ part.part_name if is_manual else part.part.name }}"
+                                       data-supplier="{{ supplier_name }}"
+                                       onchange="updateSummary()">
+                                
+                                <div class="part-details">
+                                    <div class="part-name">
+                                        {{ part.part_name if is_manual else part.part.name }}
+                                        {% if is_manual %}
+                                        <span class="badge bg-secondary ms-1">Ręczna</span>
+                                        {% endif %}
+                                    </div>
+                                    <div class="part-meta">
+                                        Kategoria: {{ part.category if is_manual else part.part.category.name }}
+                                        • Wymagane: {{ part.required_quantity }} szt.
+                                    </div>
+                                </div>
+
+                                <div class="quantity-controls">
+                                    <label class="me-2">Ilość do zamówienia:</label>
+                                    <input type="number" 
+                                           class="quantity-input"
+                                           name="quantity_{{ 'manual_' if is_manual else 'standard_' }}{{ part.id }}"
+                                           value="{{ part.required_quantity }}"
+                                           min="1"
+                                           max="{{ part.required_quantity }}"
+                                           onchange="updateSummary()">
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="supplier-section">
+                        <div class="no-parts-message">
+                            <i class="fas fa-inbox fa-3x mb-3"></i>
+                            <h5>Brak części do zamówienia</h5>
+                            <p>Wszystkie części zostały już zamówione lub nie ma zatwierdzonych części.</p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Podsumowanie zamówienia -->
+            <div class="col-lg-4">
+                <div class="order-summary">
+                    <h5 class="summary-title">
+                        <i class="fas fa-clipboard-list me-2"></i>Podsumowanie zamówienia
+                    </h5>
+                    
+                    <div id="summaryContent">
+                        <p class="text-muted text-center">Wybierz części do zamówienia</p>
+                    </div>
+
+                    <div class="order-notes">
+                        <label class="form-label">Uwagi do zamówienia:</label>
+                        <textarea name="order_notes" 
+                                  placeholder="Dodatkowe informacje dla dostawcy..."></textarea>
+                    </div>
+
+                    <div class="mt-4">
+                        <button type="submit" 
+                                class="btn btn-primary btn-lg w-100" 
+                                id="submitOrderBtn"
+                                disabled>
+                            <i class="fas fa-paper-plane me-2"></i>
+                            Wyślij zamówienie
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+<script>
+function selectAllSupplier(supplierName) {
+    const supplierSection = document.querySelector(`.supplier-section:has([data-supplier="${supplierName}"])`);
+    const checkboxes = supplierSection.querySelectorAll('.part-checkbox');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = !allChecked;
+    });
+    
+    updateSummary();
+}
+
+function updateSummary() {
+    const selectedParts = document.querySelectorAll('.part-checkbox:checked');
+    const summaryContent = document.getElementById('summaryContent');
+    const submitBtn = document.getElementById('submitOrderBtn');
+    
+    if (selectedParts.length === 0) {
+        summaryContent.innerHTML = '<p class="text-muted text-center">Wybierz części do zamówienia</p>';
+        submitBtn.disabled = true;
+        return;
+    }
+    
+    submitBtn.disabled = false;
+    
+    // Grupuj po dostawcach
+    const ordersBySupplier = {};
+    let totalParts = 0;
+    
+    selectedParts.forEach(checkbox => {
+        const supplier = checkbox.dataset.supplier;
+        const partName = checkbox.dataset.partName;
+        const quantityInput = document.querySelector(`input[name="quantity_${checkbox.value}"]`);
+        const quantity = parseInt(quantityInput.value) || 0;
+        
+        if (!ordersBySupplier[supplier]) {
+            ordersBySupplier[supplier] = [];
+        }
+        
+        ordersBySupplier[supplier].push({
+            name: partName,
+            quantity: quantity
+        });
+        
+        totalParts += quantity;
+    });
+    
+    // Generuj HTML podsumowania
+    let summaryHTML = '';
+    for (const [supplier, parts] of Object.entries(ordersBySupplier)) {
+        summaryHTML += `
+            <div class="summary-supplier mb-3">
+                <strong>${supplier}</strong>
+                <ul class="small mb-0 mt-1">`;
+        
+        parts.forEach(part => {
+            summaryHTML += `<li>${part.name} - ${part.quantity} szt.</li>`;
+        });
+        
+        summaryHTML += `</ul></div>`;
+    }
+    
+    summaryHTML += `
+        <div class="summary-total">
+            <div class="summary-item">
+                <span>Liczba dostawców:</span>
+                <strong>${Object.keys(ordersBySupplier).length}</strong>
+            </div>
+            <div class="summary-item">
+                <span>Liczba części:</span>
+                <strong>${selectedParts.length}</strong>
+            </div>
+            <div class="summary-item">
+                <span>Łączna ilość:</span>
+                <strong>${totalParts} szt.</strong>
+            </div>
+        </div>`;
+    
+    summaryContent.innerHTML = summaryHTML;
+}
+
+// Podświetl zaznaczone części
+document.addEventListener('change', function(e) {
+    if (e.target.classList.contains('part-checkbox')) {
+        const item = e.target.closest('.part-selection-item');
+        if (e.target.checked) {
+            item.classList.add('selected');
+        } else {
+            item.classList.remove('selected');
+        }
+    }
+});
+</script>
+{% endblock %}

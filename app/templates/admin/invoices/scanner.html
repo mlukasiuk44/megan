@@ -1,0 +1,325 @@
+<!-- templates/admin/invoices/scanner.html -->
+{% extends "layout.html" %}
+
+{% block title %}Skaner faktur - Administrator{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card shadow">
+                <div class="card-header bg-primary text-white">
+                    <h4 class="mb-0">
+                        <i class="fas fa-camera me-2"></i>Skaner faktur
+                    </h4>
+                </div>
+                <div class="card-body">
+                    <!-- Wybór projektu -->
+                    <div class="mb-4">
+                        <label class="form-label">Wybierz projekt</label>
+                        <select id="projectSelect" class="form-select form-select-lg">
+                            <option value="">-- Wybierz projekt --</option>
+                            {% for project in projects %}
+                            <option value="{{ project.project_code }}">
+                                {{ project.name }} ({{ project.project_code }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <!-- Obszar skanowania -->
+                    <div id="scannerArea" style="display: none;">
+                        <!-- Podgląd kamery -->
+                        <div id="cameraPreview" class="position-relative mb-3" style="display: none;">
+                            <video id="video" class="w-100" style="max-height: 400px;" autoplay></video>
+                            <div class="position-absolute top-50 start-50 translate-middle" 
+                                 style="width: 80%; height: 60%; border: 3px dashed white; opacity: 0.5;">
+                                <div class="text-white text-center mt-2">
+                                    <small>Umieść fakturę w ramce</small>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Podgląd zdjęcia -->
+                        <div id="photoPreview" style="display: none;" class="mb-3">
+                            <img id="capturedImage" class="img-fluid" alt="Zrobione zdjęcie">
+                        </div>
+                        
+                        <!-- Przyciski -->
+                        <div class="d-grid gap-2">
+                            <button id="startCameraBtn" class="btn btn-primary btn-lg">
+                                <i class="fas fa-camera me-2"></i>Uruchom kamerę
+                            </button>
+                            
+                            <button id="captureBtn" class="btn btn-success btn-lg" style="display: none;">
+                                <i class="fas fa-camera me-2"></i>Zrób zdjęcie
+                            </button>
+                            
+                            <button id="retakeBtn" class="btn btn-warning btn-lg" style="display: none;">
+                                <i class="fas fa-redo me-2"></i>Zrób ponownie
+                            </button>
+                            
+                            <button id="uploadBtn" class="btn btn-success btn-lg" style="display: none;">
+                                <i class="fas fa-upload me-2"></i>Wyślij fakturę
+                            </button>
+                            
+                            <input type="file" id="fileInput" accept="image/*" style="display: none;">
+                            <button id="uploadFileBtn" class="btn btn-outline-secondary">
+                                <i class="fas fa-file-upload me-2"></i>Wybierz z pliku
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Status -->
+                    <div id="statusArea" class="mt-4" style="display: none;">
+                        <div class="alert alert-info">
+                            <i class="fas fa-spinner fa-spin me-2"></i>
+                            <span id="statusText">Przygotowywanie...</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Wynik -->
+                    <div id="resultArea" class="mt-4" style="display: none;">
+                        <div class="alert alert-success">
+                            <h5>Faktura została przesłana!</h5>
+                            <p class="mb-2">Trwa rozpoznawanie tekstu...</p>
+                            <a id="resultLink" href="#" class="btn btn-sm btn-primary">
+                                <i class="fas fa-eye me-1"></i>Zobacz fakturę
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Instrukcje -->
+            <div class="card mt-4">
+                <div class="card-body">
+                    <h5 class="card-title">
+                        <i class="fas fa-info-circle me-2"></i>Jak skanować faktury?
+                    </h5>
+                    <ol class="mb-0">
+                        <li>Wybierz projekt z listy powyżej</li>
+                        <li>Upewnij się, że na fakturze jest naklejka z kodem projektu</li>
+                        <li>Zrób zdjęcie faktury (możesz użyć kamery lub wybrać plik)</li>
+                        <li>Sprawdź czy zdjęcie jest wyraźne i czytelne</li>
+                        <li>Wyślij fakturę do systemu</li>
+                    </ol>
+                    <div class="alert alert-warning mt-3 mb-0">
+                        <i class="fas fa-exclamation-triangle me-2"></i>
+                        <strong>Ważne:</strong> Dla najlepszych rezultatów OCR, zdjęcie powinno być:
+                        <ul class="mb-0 mt-2">
+                            <li>Dobrze oświetlone (bez cieni)</li>
+                            <li>Ostre (nie rozmazane)</li>
+                            <li>Zrobione prostopadle do faktury</li>
+                            <li>Zawierać całą fakturę w kadrze</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+#video {
+    border-radius: 0.5rem;
+    background-color: #000;
+}
+
+#capturedImage {
+    border-radius: 0.5rem;
+    border: 2px solid #dee2e6;
+}
+
+.btn-lg {
+    padding: 0.75rem 1.5rem;
+    font-size: 1.125rem;
+}
+</style>
+
+<script>
+let stream = null;
+let capturedImageData = null;
+
+// Elementy DOM
+const projectSelect = document.getElementById('projectSelect');
+const scannerArea = document.getElementById('scannerArea');
+const cameraPreview = document.getElementById('cameraPreview');
+const photoPreview = document.getElementById('photoPreview');
+const video = document.getElementById('video');
+const capturedImage = document.getElementById('capturedImage');
+const statusArea = document.getElementById('statusArea');
+const statusText = document.getElementById('statusText');
+const resultArea = document.getElementById('resultArea');
+const resultLink = document.getElementById('resultLink');
+
+// Przyciski
+const startCameraBtn = document.getElementById('startCameraBtn');
+const captureBtn = document.getElementById('captureBtn');
+const retakeBtn = document.getElementById('retakeBtn');
+const uploadBtn = document.getElementById('uploadBtn');
+const fileInput = document.getElementById('fileInput');
+const uploadFileBtn = document.getElementById('uploadFileBtn');
+
+// Wybór projektu
+projectSelect.addEventListener('change', function() {
+    if (this.value) {
+        scannerArea.style.display = 'block';
+        resultArea.style.display = 'none';
+    } else {
+        scannerArea.style.display = 'none';
+    }
+});
+
+// Uruchom kamerę
+startCameraBtn.addEventListener('click', async function() {
+    try {
+        // Preferuj tylną kamerę na urządzeniach mobilnych
+        const constraints = {
+            video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 }
+            }
+        };
+        
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+        video.srcObject = stream;
+        
+        cameraPreview.style.display = 'block';
+        startCameraBtn.style.display = 'none';
+        captureBtn.style.display = 'block';
+        
+    } catch (err) {
+        console.error('Błąd dostępu do kamery:', err);
+        alert('Nie można uzyskać dostępu do kamery. Sprawdź uprawnienia.');
+    }
+});
+
+// Zrób zdjęcie
+captureBtn.addEventListener('click', function() {
+    const canvas = document.createElement('canvas');
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(video, 0, 0);
+    
+    capturedImageData = canvas.toDataURL('image/jpeg', 0.9);
+    capturedImage.src = capturedImageData;
+    
+    // Zatrzymaj kamerę
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+    }
+    
+    cameraPreview.style.display = 'none';
+    photoPreview.style.display = 'block';
+    captureBtn.style.display = 'none';
+    retakeBtn.style.display = 'block';
+    uploadBtn.style.display = 'block';
+});
+
+// Zrób ponownie
+retakeBtn.addEventListener('click', function() {
+    photoPreview.style.display = 'none';
+    retakeBtn.style.display = 'none';
+    uploadBtn.style.display = 'none';
+    startCameraBtn.style.display = 'block';
+    capturedImageData = null;
+});
+
+// Wybór pliku
+uploadFileBtn.addEventListener('click', function() {
+    fileInput.click();
+});
+
+fileInput.addEventListener('change', function(e) {
+    const file = e.target.files[0];
+    if (file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            capturedImageData = e.target.result;
+            capturedImage.src = capturedImageData;
+            
+            photoPreview.style.display = 'block';
+            retakeBtn.style.display = 'block';
+            uploadBtn.style.display = 'block';
+            startCameraBtn.style.display = 'none';
+        };
+        reader.readAsDataURL(file);
+    }
+});
+
+// Wyślij fakturę
+uploadBtn.addEventListener('click', async function() {
+    const projectCode = projectSelect.value;
+    if (!projectCode || !capturedImageData) {
+        alert('Wybierz projekt i zrób zdjęcie');
+        return;
+    }
+    
+    // Pokaż status
+    statusArea.style.display = 'block';
+    resultArea.style.display = 'none';
+    uploadBtn.disabled = true;
+    
+    try {
+        // Konwertuj base64 na blob
+        const response = await fetch(capturedImageData);
+        const blob = await response.blob();
+        
+        // Przygotuj dane
+        const formData = new FormData();
+        formData.append('image', blob, 'invoice.jpg');
+        formData.append('project_code', projectCode);
+        
+        statusText.textContent = 'Wysyłanie faktury...';
+        
+        // Wyślij
+        const uploadResponse = await fetch('/admin/invoices/scan', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        });
+        
+        const result = await uploadResponse.json();
+        
+        if (result.success) {
+            statusText.textContent = 'Rozpoznawanie tekstu...';
+            
+            setTimeout(() => {
+                statusArea.style.display = 'none';
+                resultArea.style.display = 'block';
+                resultLink.href = result.redirect_url;
+                
+                // Reset formularza
+                uploadBtn.disabled = false;
+                retakeBtn.click();
+                projectSelect.value = '';
+                scannerArea.style.display = 'none';
+            }, 2000);
+            
+        } else {
+            throw new Error(result.error || 'Błąd wysyłania');
+        }
+        
+    } catch (error) {
+        console.error('Błąd:', error);
+        statusArea.style.display = 'none';
+        alert('Wystąpił błąd: ' + error.message);
+        uploadBtn.disabled = false;
+    }
+});
+
+// Zatrzymaj kamerę przy opuszczaniu strony
+window.addEventListener('beforeunload', function() {
+    if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+    }
+});
+</script>
+{% endblock %}

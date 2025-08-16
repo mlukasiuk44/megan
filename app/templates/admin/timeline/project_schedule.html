@@ -1,0 +1,538 @@
+{% extends "layout.html" %}
+
+{% block title %}Harmonogram - {{ project.name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h1 class="h3">Harmonogram produkcji</h1>
+                    <nav aria-label="breadcrumb">
+                        <ol class="breadcrumb">
+                            <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Panel</a></li>
+                            <li class="breadcrumb-item"><a href="{{ url_for('timeline.dashboard') }}">Harmonogramy</a></li>
+                            <li class="breadcrumb-item active">{{ project.name }}</li>
+                        </ol>
+                    </nav>
+                </div>
+                <div>
+                    <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-sm btn-outline-secondary">
+                        <i class="fas fa-arrow-left"></i> Powrót do projektu
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Project Info -->
+    <div class="row mb-4">
+        <div class="col-12">
+            <div class="card">
+                <div class="card-body">
+                    <div class="row">
+                        <div class="col-md-3">
+                            <strong>Projekt:</strong> {{ project.name }}<br>
+                            <strong>Kod:</strong> {{ project.project_code or 'P%04d'|format(project.id) }}
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Model:</strong> {{ project.model.name if project.model else 'Brak' }}<br>
+                            <strong>Ilość:</strong> {{ project.quantity }} szt.
+                        </div>
+                        <div class="col-md-3">
+                            <strong>Termin dostawy:</strong> 
+                            {% if project.deadline %}
+                                {{ project.deadline.strftime('%d.%m.%Y') }}
+                            {% else %}
+                                <span class="text-muted">Nie określono</span>
+                            {% endif %}
+                            <br>
+                            <strong>Status:</strong> 
+                            <span class="badge bg-{{ project.get_status_color() }}">
+                                {{ project.get_status_display() }}
+                            </span>
+                        </div>
+                        <div class="col-md-3">
+                            {% if schedule %}
+                                <strong>Start produkcji:</strong> 
+                                {% if schedule.start_date %}
+                                    {{ schedule.start_date.strftime('%d.%m.%Y') }}
+                                {% else %}
+                                    <span class="text-muted">Nie określono</span>
+                                {% endif %}
+                                <br>
+                                <strong>Koniec produkcji:</strong> 
+                                {% if schedule.end_date %}
+                                    {{ schedule.end_date.strftime('%d.%m.%Y') }}
+                                {% else %}
+                                    <span class="text-muted">Nie określono</span>
+                                {% endif %}
+                            {% else %}
+                                <strong>Status:</strong> <span class="text-warning">Brak harmonogramu</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if not schedule %}
+        <!-- Create Schedule Form -->
+        <div class="row mb-4">
+            <div class="col-lg-8">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Utwórz harmonogram</h5>
+                    </div>
+                    <div class="card-body">
+                        <form method="POST" id="scheduleForm">
+                            {{ csrf_token() }}
+                            
+                            {% if not project.model_id %}
+                                <div class="mb-3">
+                                    <label for="model_id" class="form-label">Model krzesła</label>
+                                    <select name="model_id" id="model_id" class="form-select" required>
+                                        <option value="">-- Wybierz model --</option>
+                                        {% for model in models %}
+                                            <option value="{{ model.id }}">{{ model.name }}</option>
+                                        {% endfor %}
+                                    </select>
+                                    <small class="text-muted">Projekt musi mieć przypisany model</small>
+                                </div>
+                            {% endif %}
+                            
+                            <div class="mb-3">
+                                <label for="start_date" class="form-label">Data rozpoczęcia</label>
+                                <input type="date" class="form-control" id="start_date" name="start_date" 
+                                       value="{{ today.strftime('%Y-%m-%d') if today else '' }}" required>
+                                <small class="text-muted">Data rozpoczęcia produkcji</small>
+                            </div>
+                            
+                            <h6 class="mt-4 mb-3">Czasy realizacji etapów (w dniach)</h6>
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Etap produkcji</th>
+                                            <th width="150">Ilość dni</th>
+                                            <th width="200">Uwagi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% set stages = [
+                                            ('tkanina', 'Przygotowanie tkaniny', 2),
+                                            ('metal_ramki', 'Produkcja ramek metalowych', 3),
+                                            ('pianka', 'Cięcie i formowanie pianki', 2),
+                                            ('sklejka', 'Przygotowanie sklejki', 1),
+                                            ('metal_montaz', 'Montaż elementów metalowych', 2),
+                                            ('tapicerka', 'Tapicerowanie', 5)
+                                        ] %}
+                                        
+                                        {% for stage_key, stage_name, default_days in stages %}
+                                            <tr>
+                                                <td>
+                                                    <strong>{{ stage_name }}</strong>
+                                                    <input type="hidden" name="stage_name_{{ loop.index0 }}" value="{{ stage_key }}">
+                                                </td>
+                                                <td>
+                                                    <input type="number" 
+                                                           class="form-control form-control-sm stage-days" 
+                                                           name="stage_days_{{ loop.index0 }}" 
+                                                           value="{{ default_days }}" 
+                                                           min="1" 
+                                                           step="0.5"
+                                                           required>
+                                                </td>
+                                                <td>
+                                                    <input type="text" 
+                                                           class="form-control form-control-sm" 
+                                                           name="stage_notes_{{ loop.index0 }}" 
+                                                           placeholder="Opcjonalne uwagi">
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                    <tfoot>
+                                        <tr class="table-info">
+                                            <th>Całkowity czas produkcji:</th>
+                                            <th colspan="2"><span id="totalDays">15</span> dni</th>
+                                        </tr>
+                                    </tfoot>
+                                </table>
+                            </div>
+                            
+                            <div class="alert alert-info mt-3">
+                                <i class="fas fa-info-circle"></i> 
+                                <strong>Wskazówka:</strong> Wprowadź rzeczywistą liczbę dni potrzebnych na każdy etap produkcji. 
+                                System automatycznie uwzględni weekendy i dni wolne.
+                            </div>
+                            
+                            <button type="submit" class="btn btn-primary">
+                                <i class="fas fa-calendar-plus"></i> Utwórz harmonogram
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-lg-4">
+                <div class="card">
+                    <div class="card-header">
+                        <h5 class="card-title mb-0">Informacje o projekcie</h5>
+                    </div>
+                    <div class="card-body">
+                        <dl class="row">
+                            <dt class="col-sm-5">Ilość sztuk:</dt>
+                            <dd class="col-sm-7">{{ project.quantity }}</dd>
+                            
+                            <dt class="col-sm-5">Termin dostawy:</dt>
+                            <dd class="col-sm-7">
+                                {% if project.deadline %}
+                                    {{ project.deadline.strftime('%d.%m.%Y') }}
+                                {% else %}
+                                    <span class="text-muted">Nie określono</span>
+                                {% endif %}
+                            </dd>
+                            
+                            <dt class="col-sm-5">Dni do terminu:</dt>
+                            <dd class="col-sm-7">
+                                {% if project.deadline and today %}
+                                    {% set days_left = (project.deadline - today).days %}
+                                    <span class="{% if days_left < 30 %}text-danger{% elif days_left < 60 %}text-warning{% else %}text-success{% endif %}">
+                                        {{ days_left }} dni
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted">-</span>
+                                {% endif %}
+                            </dd>
+                        </dl>
+                        
+                        <div class="alert alert-warning mt-3">
+                            <strong>Ważne!</strong> Upewnij się, że całkowity czas produkcji nie przekracza dostępnego czasu do terminu dostawy.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <script>
+        // Automatyczne sumowanie dni
+        document.addEventListener('DOMContentLoaded', function() {
+            const stageDaysInputs = document.querySelectorAll('.stage-days');
+            
+            function updateTotalDays() {
+                let total = 0;
+                stageDaysInputs.forEach(input => {
+                    total += parseFloat(input.value) || 0;
+                });
+                document.getElementById('totalDays').textContent = total.toFixed(1);
+            }
+            
+            stageDaysInputs.forEach(input => {
+                input.addEventListener('input', updateTotalDays);
+            });
+            
+            updateTotalDays();
+        });
+        </script>
+    {% else %}
+        <!-- Existing Schedule -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="card-title mb-0">Etapy produkcji</h5>
+                            <div>
+                                <button class="btn btn-sm btn-outline-primary" onclick="optimizeSchedule()">
+                                    <i class="fas fa-magic"></i> Optymalizuj
+                                </button>
+                                {% if schedule and schedule.id %}
+                                <div class="btn-group" role="group">
+                                    <a href="{{ url_for('timeline.export_schedule', schedule_id=schedule.id, format='excel') }}" 
+                                       class="btn btn-sm btn-outline-success">
+                                        <i class="fas fa-file-excel"></i> Excel
+                                    </a>
+                                    <a href="{{ url_for('timeline.export_schedule', schedule_id=schedule.id, format='pdf') }}" 
+                                       class="btn btn-sm btn-outline-danger">
+                                        <i class="fas fa-file-pdf"></i> PDF
+                                    </a>
+                                </div>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="card-body">
+                        <div class="mb-3">
+                            <div class="progress" style="height: 25px;">
+                                <div class="progress-bar bg-success" role="progressbar" 
+                                     style="width: {{ schedule.get_progress_percentage() }}%"
+                                     aria-valuenow="{{ schedule.get_progress_percentage() }}" 
+                                     aria-valuemin="0" aria-valuemax="100">
+                                    {{ schedule.get_progress_percentage() }}%
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="table-responsive">
+                            <table class="table table-hover">
+                                <thead>
+                                    <tr>
+                                        <th>Etap</th>
+                                        <th>Planowany start</th>
+                                        <th>Planowany koniec</th>
+                                        <th>Czas (dni)</th>
+                                        <th>Status</th>
+                                        <th>Postęp</th>
+                                        <th>Zespół</th>
+                                        <th>Akcje</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {% for stage in schedule.stages %}
+                                        <tr id="stage-{{ stage.id }}" class="{% if stage.status == 'delayed' %}table-danger{% endif %}">
+                                            <td>
+                                                <strong>{{ stage.get_display_name() }}</strong>
+                                                {% if stage.notes %}
+                                                    <i class="fas fa-info-circle text-info" title="{{ stage.notes }}"></i>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if stage.planned_start %}
+                                                    {{ stage.planned_start.strftime('%d.%m.%Y') }}
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>
+                                                {% if stage.planned_end %}
+                                                    {{ stage.planned_end.strftime('%d.%m.%Y') }}
+                                                {% else %}
+                                                    <span class="text-muted">-</span>
+                                                {% endif %}
+                                            </td>
+                                            <td>{{ stage.duration_days }}</td>
+                                            <td>
+                                                <select class="form-select form-select-sm stage-status" 
+                                                        data-stage-id="{{ stage.id }}"
+                                                        {% if not current_user.is_administrator() %}disabled{% endif %}>
+                                                    <option value="pending" {% if stage.status == 'pending' %}selected{% endif %}>Oczekujący</option>
+                                                    <option value="in_progress" {% if stage.status == 'in_progress' %}selected{% endif %}>W trakcie</option>
+                                                    <option value="completed" {% if stage.status == 'completed' %}selected{% endif %}>Ukończony</option>
+                                                    <option value="delayed" {% if stage.status == 'delayed' %}selected{% endif %}>Opóźniony</option>
+                                                    <option value="on_hold" {% if stage.status == 'on_hold' %}selected{% endif %}>Wstrzymany</option>
+                                                </select>
+                                            </td>
+                                            <td>
+                                                <div class="progress" style="height: 20px;">
+                                                    <div class="progress-bar" role="progressbar" 
+                                                         style="width: {{ stage.get_progress_percentage() }}%"
+                                                         aria-valuenow="{{ stage.get_progress_percentage() }}" 
+                                                         aria-valuemin="0" aria-valuemax="100">
+                                                        {{ stage.get_progress_percentage() }}%
+                                                    </div>
+                                                </div>
+                                            </td>
+                                            <td>{{ stage.get_team_display() }}</td>
+                                            <td>
+                                                <button class="btn btn-sm btn-outline-primary" 
+                                                        onclick="editStage({{ stage.id }})"
+                                                        title="Edytuj">
+                                                    <i class="fas fa-edit"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    {% endfor %}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Schedule History -->
+        {% if history %}
+            <div class="row">
+                <div class="col-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h5 class="card-title mb-0">Historia zmian</h5>
+                        </div>
+                        <div class="card-body">
+                            <div class="table-responsive">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th>Data</th>
+                                            <th>Użytkownik</th>
+                                            <th>Akcja</th>
+                                            <th>Stara wartość</th>
+                                            <th>Nowa wartość</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for entry in history %}
+                                            <tr>
+                                                <td>
+                                                    {% if entry.created_at %}
+                                                        {{ entry.created_at.strftime('%d.%m.%Y %H:%M') }}
+                                                    {% else %}
+                                                        <span class="text-muted">-</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>{{ entry.user.username if entry.user else 'System' }}</td>
+                                                <td>{{ entry.action }}</td>
+                                                <td>{{ entry.old_value or '-' }}</td>
+                                                <td>{{ entry.new_value or '-' }}</td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    {% endif %}
+</div>
+
+<!-- Edit Stage Modal -->
+<div class="modal fade" id="editStageModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Edytuj etap</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="editStageForm">
+                    <input type="hidden" id="edit-stage-id">
+                    <div class="mb-3">
+                        <label class="form-label">Data rozpoczęcia</label>
+                        <input type="date" class="form-control" id="edit-planned-start">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Data zakończenia</label>
+                        <input type="date" class="form-control" id="edit-planned-end">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Zespół</label>
+                        <input type="text" class="form-control" id="edit-assigned-team">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Uwagi</label>
+                        <textarea class="form-control" id="edit-notes" rows="3"></textarea>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <button type="button" class="btn btn-primary" onclick="saveStageChanges()">Zapisz</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// Update stage status
+document.querySelectorAll('.stage-status').forEach(select => {
+    select.addEventListener('change', function() {
+        const stageId = this.dataset.stageId;
+        const status = this.value;
+        
+        fetch(`{{ url_for('timeline.update_stage', stage_id=0) }}`.replace('0', stageId), {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ status: status })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Błąd: ' + data.message);
+            }
+        });
+    });
+});
+
+// Edit stage
+function editStage(stageId) {
+    fetch(`{{ url_for('timeline.api_stage_details', stage_id=0) }}`.replace('0', stageId))
+        .then(response => response.json())
+        .then(data => {
+            document.getElementById('edit-stage-id').value = stageId;
+            if (data.planned_start) {
+                document.getElementById('edit-planned-start').value = data.planned_start.split('.').reverse().join('-');
+            }
+            if (data.planned_end) {
+                document.getElementById('edit-planned-end').value = data.planned_end.split('.').reverse().join('-');
+            }
+            document.getElementById('edit-assigned-team').value = data.team || '';
+            document.getElementById('edit-notes').value = data.notes || '';
+            
+            new bootstrap.Modal(document.getElementById('editStageModal')).show();
+        });
+}
+
+// Save stage changes
+function saveStageChanges() {
+    const stageId = document.getElementById('edit-stage-id').value;
+    const data = {
+        planned_start: document.getElementById('edit-planned-start').value,
+        planned_end: document.getElementById('edit-planned-end').value,
+        assigned_team: document.getElementById('edit-assigned-team').value,
+        notes: document.getElementById('edit-notes').value
+    };
+    
+    fetch(`{{ url_for('timeline.update_stage', stage_id=0) }}`.replace('0', stageId), {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert('Błąd: ' + data.message);
+        }
+    });
+}
+
+// Optimize schedule
+function optimizeSchedule() {
+    {% if schedule and schedule.id %}
+    if (confirm('Czy na pewno chcesz zoptymalizować harmonogram? Spowoduje to usunięcie przerw między etapami.')) {
+        fetch(`{{ url_for('timeline.api_optimize_schedule', schedule_id=schedule.id) }}`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(data.message + (data.days_saved ? ` Zaoszczędzono ${data.days_saved} dni.` : ''));
+                location.reload();
+            } else {
+                alert('Błąd: ' + data.message);
+            }
+        });
+    }
+    {% else %}
+    alert('Błąd: Brak harmonogramu do optymalizacji');
+    {% endif %}
+}
+</script>
+{% endblock %}

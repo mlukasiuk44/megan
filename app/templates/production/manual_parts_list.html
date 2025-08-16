@@ -1,0 +1,340 @@
+{% extends "layout.html" %}
+
+{% block title %}Części produkcyjne - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.specification-box {
+    background-color: #f8f9fa;
+    border: 1px solid #dee2e6;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+}
+
+.specification-box h5 {
+    color: #495057;
+    margin-bottom: 15px;
+}
+
+.specification-text {
+    background-color: white;
+    border: 1px solid #e9ecef;
+    border-radius: 4px;
+    padding: 15px;
+    white-space: pre-wrap;
+    font-family: monospace;
+    font-size: 0.9rem;
+}
+
+.part-category-header {
+    background-color: #e9ecef;
+    padding: 10px 15px;
+    margin: 20px 0 10px 0;
+    border-left: 4px solid;
+    font-weight: 600;
+}
+
+.drewno-border { border-left-color: #8B4513; }
+.metal-border { border-left-color: #708090; }
+.pianka-border { border-left-color: #87CEEB; }
+.tkanina-border { border-left-color: #DDA0DD; }
+.inne-border { border-left-color: #696969; }
+
+.manual-part-card {
+    transition: transform 0.2s, box-shadow 0.2s;
+}
+
+.manual-part-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.status-badge {
+    font-size: 0.85rem;
+    padding: 0.25rem 0.75rem;
+}
+
+.progress-bar-small {
+    height: 10px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Części produkcyjne: {{ project.name }}</h1>
+    <div>
+        <a href="{{ url_for('production.card', project_id=project.id) }}" class="btn btn-outline-primary me-2">
+            <i class="fas fa-arrow-left me-1"></i> Karta produkcyjna
+        </a>
+        <a href="{{ url_for('production.print_card', project_id=project.id) }}" class="btn btn-outline-success" target="_blank">
+            <i class="fas fa-print me-1"></i> Drukuj PDF
+        </a>
+    </div>
+</div>
+
+<!-- Specyfikacja z formularza -->
+{% if project.configuration and project.configuration.manual_parts_specification %}
+<div class="specification-box">
+    <h5><i class="fas fa-clipboard-list me-2"></i>Specyfikacja części z projektu</h5>
+    <div class="specification-text">{{ project.configuration.manual_parts_specification }}</div>
+    
+    {% if project.status in ['approved', 'in_progress'] %}
+    <div class="mt-3">
+        <a href="{{ url_for('production.import_parts_from_specification', project_id=project.id) }}" 
+           class="btn btn-primary">
+            <i class="fas fa-file-import me-1"></i> Importuj części ze specyfikacji
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Informacje o projekcie -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title">Ilość miejsc</h5>
+                <p class="h2 text-primary">{{ project.quantity }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title">Termin</h5>
+                <p class="h4">{{ project.deadline.strftime('%d.%m.%Y') }}</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title">Status</h5>
+                <span class="badge status-badge bg-{{ 'success' if project.status == 'approved' else 'warning' }}">
+                    {{ project.get_status_display() }}
+                </span>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card text-center">
+            <div class="card-body">
+                <h5 class="card-title">Części</h5>
+                <p class="h2 text-info">{{ manual_parts|length }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Akcje -->
+<div class="mb-4">
+    {% if project.status in ['approved', 'in_progress'] %}
+    <a href="{{ url_for('production.add_manual_part', project_id=project.id) }}" class="btn btn-success me-2">
+        <i class="fas fa-plus me-1"></i> Dodaj część ręcznie
+    </a>
+    <a href="{{ url_for('production.update_manual_parts', project_id=project.id) }}" class="btn btn-info me-2">
+        <i class="fas fa-edit me-1"></i> Aktualizuj otrzymane
+    </a>
+    <a href="{{ url_for('production.order_manual_parts', project_id=project.id) }}" class="btn btn-warning">
+        <i class="fas fa-shopping-cart me-1"></i> Zamów części
+    </a>
+    {% endif %}
+</div>
+
+<!-- Lista części -->
+{% if manual_parts %}
+    {% for category, parts in parts_by_category.items() %}
+    <div class="part-category-header {{ category.lower().replace(' ', '-') }}-border">
+        <i class="fas fa-boxes me-2"></i>{{ category }} ({{ parts|length }})
+    </div>
+    
+    <div class="table-responsive mb-4">
+        <table class="table table-hover">
+            <thead>
+                <tr>
+                    <th>Nazwa części</th>
+                    <th>Dostawca</th>
+                    <th class="text-center">Wymagane</th>
+                    <th class="text-center">Otrzymane</th>
+                    <th class="text-center">Cena jedn.</th>
+                    <th class="text-center">Wartość</th>
+                    <th class="text-center">Status</th>
+                    <th>Postęp</th>
+                    <th class="text-center">Akcje</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for part in parts %}
+                <tr class="manual-part-row">
+                    <td>
+                        <strong>{{ part.part_name }}</strong>
+                        {% if part.notes %}
+                        <br><small class="text-muted">{{ part.notes }}</small>
+                        {% endif %}
+                    </td>
+                    <td>{{ part.supplier_name or '-' }}</td>
+                    <td class="text-center">{{ part.required_quantity }}</td>
+                    <td class="text-center">
+                        <strong>{{ part.received_quantity }}</strong>
+                    </td>
+                    <td class="text-center">
+                        {% if part.unit_price %}
+                        {{ "%.2f"|format(part.unit_price) }} PLN
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        {% if part.unit_price %}
+                        <strong>{{ "%.2f"|format(part.get_total_cost()) }} PLN</strong>
+                        {% else %}
+                        -
+                        {% endif %}
+                    </td>
+                    <td class="text-center">
+                        <span class="badge status-badge status-{{ part.status }}">
+                            {{ part.get_status_display() }}
+                        </span>
+                    </td>
+                    <td style="width: 150px;">
+                        <div class="progress progress-bar-small">
+                            <div class="progress-bar" role="progressbar" 
+                                 style="width: {{ part.completion_percentage() }}%;">
+                                {{ part.completion_percentage() }}%
+                            </div>
+                        </div>
+                    </td>
+                    <td class="text-center">
+                        {% if part.status not in ['approved', 'completed', 'received'] %}
+                        <div class="btn-group btn-group-sm">
+                            <a href="{{ url_for('production.edit_manual_part', project_id=project.id, part_id=part.id) }}" 
+                               class="btn btn-primary" title="Edytuj">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            {% if current_user.is_administrator() %}
+                            <button type="button" class="btn btn-danger" 
+                                    data-bs-toggle="modal" 
+                                    data-bs-target="#deleteManualPartModal{{ part.id }}"
+                                    title="Usuń">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            {% endif %}
+                        </div>
+                        {% endif %}
+                        
+                        {% if part.status == 'ordered' %}
+                        <button type="button" class="btn btn-sm btn-success" 
+                                onclick="markPartReceived({{ part.id }}, {{ part.required_quantity }})"
+                                title="Oznacz jako otrzymane">
+                            <i class="fas fa-check"></i>
+                        </button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endfor %}
+    
+    <!-- Podsumowanie finansowe -->
+    {% if current_user.is_administrator() %}
+    <div class="card mt-4">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">Podsumowanie kosztów</h5>
+        </div>
+        <div class="card-body">
+            {% set total_cost = namespace(value=0) %}
+            {% for part in manual_parts %}
+                {% if part.unit_price %}
+                    {% set total_cost.value = total_cost.value + part.get_total_cost() %}
+                {% endif %}
+            {% endfor %}
+            
+            <h4>Całkowity koszt części: <strong>{{ "%.2f"|format(total_cost.value) }} PLN</strong></h4>
+            
+            {% if project.project_value %}
+            <div class="mt-3">
+                <p>Wartość projektu: <strong>{{ "%.2f"|format(project.project_value) }} PLN</strong></p>
+                {% set profit = project.project_value - total_cost.value %}
+                <p>Szacowany zysk: 
+                    <strong class="{% if profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                        {{ "%.2f"|format(profit) }} PLN
+                    </strong>
+                </p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    
+{% else %}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle me-2"></i> 
+    Brak części w tym projekcie. 
+    {% if project.status in ['approved', 'in_progress'] %}
+    <a href="{{ url_for('production.add_manual_part', project_id=project.id) }}" class="alert-link">
+        Dodaj pierwszą część
+    </a> lub
+    <a href="{{ url_for('production.import_parts_from_specification', project_id=project.id) }}" class="alert-link">
+        importuj ze specyfikacji
+    </a>.
+    {% endif %}
+</div>
+{% endif %}
+
+<!-- Modale do usuwania -->
+{% for part in manual_parts %}
+<div class="modal fade" id="deleteManualPartModal{{ part.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Potwierdzenie usunięcia</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Czy na pewno chcesz usunąć część <strong>{{ part.part_name }}</strong>?</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <form method="POST" action="{{ url_for('production.delete_manual_part', project_id=project.id, part_id=part.id) }}">
+                    <button type="submit" class="btn btn-danger">Usuń</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function markPartReceived(partId, requiredQuantity) {
+    const quantity = prompt(`Ile sztuk otrzymano? (Wymagane: ${requiredQuantity})`);
+    
+    if (quantity !== null) {
+        const formData = new FormData();
+        formData.append('quantity', quantity);
+        
+        fetch(`/production/mark-manual-part-received/${partId}`, {
+            method: 'POST',
+            body: formData
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                alert('Błąd: ' + data.message);
+            }
+        })
+        .catch(error => {
+            alert('Wystąpił błąd podczas aktualizacji');
+        });
+    }
+}
+</script>
+{% endblock %}

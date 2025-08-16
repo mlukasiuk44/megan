@@ -1,0 +1,261 @@
+{% extends "layout.html" %}
+
+{% block title %}Wycena projektu - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.valuation-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 0.5rem;
+    margin-bottom: 2rem;
+}
+
+.financial-metric {
+    text-align: center;
+    padding: 1.5rem;
+    border-radius: 0.375rem;
+    margin-bottom: 1rem;
+}
+
+.metric-value {
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: 0.5rem;
+}
+
+.metric-label {
+    color: #6c757d;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.profit-positive {
+    color: #28a745;
+}
+
+.profit-negative {
+    color: #dc3545;
+}
+
+.profitability-excellent {
+    background: #d4edda;
+    border: 1px solid #c3e6cb;
+}
+
+.profitability-good {
+    background: #d1ecf1;
+    border: 1px solid #bee5eb;
+}
+
+.profitability-low {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+}
+
+.profitability-loss {
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+}
+
+.valuation-form {
+    background: #f8f9fa;
+    padding: 2rem;
+    border-radius: 0.5rem;
+}
+
+.comparison-arrow {
+    font-size: 3rem;
+    color: #6c757d;
+    text-align: center;
+    line-height: 1;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="valuation-header">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h1 class="h2 mb-2">Wycena projektu</h1>
+            <p class="mb-0">{{ project.name }} | Model: {{ project.chair_model.name }} | Ilość: {{ project.quantity }} szt.</p>
+        </div>
+        <a href="{{ url_for('admin.project_financial_analysis', project_id=project.id) }}" class="btn btn-light">
+            <i class="fas fa-chart-line me-1"></i> Analiza finansowa
+        </a>
+    </div>
+</div>
+
+<!-- Aktualne metryki finansowe -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="financial-metric bg-light">
+            <div class="metric-value text-primary">{{ "{:,.2f}".format(total_cost) }}</div>
+            <div class="metric-label">Koszt części (PLN)</div>
+        </div>
+    </div>
+    
+    <div class="col-md-1 d-flex align-items-center">
+        <div class="comparison-arrow w-100">→</div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="financial-metric bg-light">
+            <div class="metric-value text-info">{{ "{:,.2f}".format(project.project_value or 0) }}</div>
+            <div class="metric-label">Wartość projektu ({{ project.project_value_currency }})</div>
+        </div>
+    </div>
+    
+    <div class="col-md-1 d-flex align-items-center">
+        <div class="comparison-arrow w-100">=</div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="financial-metric profitability-{{ profitability.status }}">
+            <div class="metric-value {% if profit >= 0 %}profit-positive{% else %}profit-negative{% endif %}">
+                {{ "{:,.2f}".format(profit) }}
+            </div>
+            <div class="metric-label">Zysk ({{ "{:.1f}".format(profit_margin) }}%)</div>
+            <span class="badge bg-{{ profitability.class }}">{{ profitability.label }}</span>
+        </div>
+    </div>
+</div>
+
+<!-- Formularz wyceny -->
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Ustaw wartość projektu</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST" class="valuation-form">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="mb-3">
+                        <label for="project_value" class="form-label">Wartość kontraktu</label>
+                        <div class="input-group">
+                            <input type="number" 
+                                   class="form-control form-control-lg" 
+                                   id="project_value" 
+                                   name="project_value"
+                                   value="{{ project.project_value or '' }}"
+                                   step="0.01"
+                                   min="0"
+                                   required>
+                            <select class="form-select" name="currency" style="max-width: 100px;">
+                                <option value="PLN" {% if project.project_value_currency == 'PLN' %}selected{% endif %}>PLN</option>
+                                <option value="EUR" {% if project.project_value_currency == 'EUR' %}selected{% endif %}>EUR</option>
+                                <option value="USD" {% if project.project_value_currency == 'USD' %}selected{% endif %}>USD</option>
+                            </select>
+                        </div>
+                        <small class="form-text text-muted">
+                            Kwota którą otrzymamy za realizację tego projektu
+                        </small>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="notes" class="form-label">Uwagi do wyceny</label>
+                        <textarea class="form-control" 
+                                  id="notes" 
+                                  name="notes" 
+                                  rows="3"
+                                  placeholder="np. Rabat 10%, Dodatkowe usługi montażowe">{{ project.project_value_notes or '' }}</textarea>
+                    </div>
+                </div>
+                
+                <div class="col-md-6">
+                    <div class="alert alert-info">
+                        <h6 class="alert-heading">Informacje pomocnicze:</h6>
+                        <ul class="mb-0">
+                            <li>Koszt części: <strong>{{ "{:,.2f}".format(total_cost) }} PLN</strong></li>
+                            <li>Ilość foteli: <strong>{{ project.quantity }} szt.</strong></li>
+                            <li>Koszt na fotel: <strong>{{ "{:,.2f}".format(total_cost / project.quantity if project.quantity > 0 else 0) }} PLN</strong></li>
+                            <li>Termin realizacji: <strong>{{ project.deadline.strftime('%Y-%m-%d') }}</strong></li>
+                        </ul>
+                    </div>
+                    
+                    {% if project.project_value_updated_at %}
+                    <div class="alert alert-secondary">
+                        <small>
+                            Ostatnia aktualizacja: {{ project.project_value_updated_at.strftime('%Y-%m-%d %H:%M') }}
+                            przez {{ project.value_updater.username }}
+                        </small>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="d-flex justify-content-between align-items-center mt-4">
+                <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-arrow-left me-1"></i> Powrót do projektu
+                </a>
+                <button type="submit" class="btn btn-primary btn-lg">
+                    <i class="fas fa-save me-1"></i> Zapisz wycenę
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Kalkulator marży -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Kalkulator marży</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <label>Docelowa marża (%)</label>
+                <input type="number" 
+                       id="targetMargin" 
+                       class="form-control" 
+                       value="20" 
+                       min="0" 
+                       max="100"
+                       onchange="calculateTargetPrice()">
+            </div>
+            <div class="col-md-4">
+                <label>Sugerowana cena przy tej marży</label>
+                <div class="form-control-plaintext">
+                    <strong id="suggestedPrice">-</strong> PLN
+                </div>
+            </div>
+            <div class="col-md-4">
+                <label>Zysk przy sugerowanej cenie</label>
+                <div class="form-control-plaintext">
+                    <strong id="suggestedProfit">-</strong> PLN
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const totalCost = {{ total_cost }};
+
+function calculateTargetPrice() {
+    const targetMargin = parseFloat(document.getElementById('targetMargin').value) || 0;
+    
+    // Wzór: cena = koszt / (1 - marża/100)
+    const suggestedPrice = totalCost / (1 - targetMargin / 100);
+    const suggestedProfit = suggestedPrice - totalCost;
+    
+    document.getElementById('suggestedPrice').textContent = suggestedPrice.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    document.getElementById('suggestedProfit').textContent = suggestedProfit.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+// Oblicz przy załadowaniu strony
+calculateTargetPrice();
+
+// Aktualizuj wartość projektu na podstawie sugestii
+document.getElementById('suggestedPrice').addEventListener('click', function() {
+    const suggestedValue = this.textContent.replace(/,/g, '');
+    if (confirm('Czy ustawić tę wartość jako wycenę projektu?')) {
+        document.getElementById('project_value').value = parseFloat(suggestedValue).toFixed(2);
+    }
+});
+</script>
+{% endblock %}

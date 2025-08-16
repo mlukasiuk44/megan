@@ -1,0 +1,138 @@
+<!-- ============================================ -->
+<!-- templates/admin/timeline/teams_manage.html -->
+<!-- ============================================ -->
+{% extends "layout.html" %}
+
+{% block title %}Zarządzanie Ekipami{% endblock %}
+
+{% block styles %}
+<style>
+    .team-card {
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+    
+    .team-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    
+    .team-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    
+    .team-name {
+        font-size: 1.25rem;
+        font-weight: bold;
+    }
+    
+    .info-badge {
+        display: inline-block;
+        padding: 5px 10px;
+        margin: 2px;
+        background: #e9ecef;
+        border-radius: 15px;
+        font-size: 14px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Zarządzanie Ekipami Montażowymi</h1>
+        <div>
+            <a href="{{ url_for('teams.workload') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-calendar"></i> Kalendarz
+            </a>
+            <a href="{{ url_for('teams.teams_new') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Nowa Ekipa
+            </a>
+        </div>
+    </div>
+    
+    {% if teams %}
+    <div class="row">
+        {% for team in teams %}
+        <div class="col-md-6 col-lg-4">
+            <div class="team-card">
+                <div class="team-header">
+                    <div class="team-name">
+                        {{ team.name }}
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-light" data-bs-toggle="dropdown">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <a class="dropdown-item" href="{{ url_for('teams.teams_edit', team_id=team.id) }}">
+                                    <i class="fas fa-edit"></i> Edytuj
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="POST" action="{{ url_for('teams.teams_delete', team_id=team.id) }}"
+                                      onsubmit="return confirm('Czy na pewno chcesz usunąć tę ekipę?')">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="fas fa-trash"></i> Usuń
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="team-info">
+                    {% if team.leader_name %}
+                    <div class="info-badge">
+                        <i class="fas fa-user-tie"></i> {{ team.leader_name }}
+                    </div>
+                    {% endif %}
+                    
+                    <div class="info-badge">
+                        <i class="fas fa-users"></i> {{ team.team_size }} osób
+                    </div>
+                    
+                    {% if team.specialization %}
+                    <div class="info-badge">
+                        <i class="fas fa-tools"></i> {{ team.specialization }}
+                    </div>
+                    {% endif %}
+                    
+                    {% if team.vehicle_type %}
+                    <div class="info-badge">
+                        <i class="fas fa-truck"></i> {{ team.vehicle_type }}
+                    </div>
+                    {% endif %}
+                    
+                    {% if team.daily_rate %}
+                    <div class="info-badge">
+                        <i class="fas fa-money-bill"></i> {{ team.daily_rate }} PLN/dzień
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-5">
+        <i class="fas fa-users fa-3x text-muted mb-3"></i>
+        <h4>Brak ekip</h4>
+        <p>Utwórz pierwszą ekipę montażową</p>
+        <a href="{{ url_for('teams.teams_new') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Utwórz Ekipę
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,459 @@
+<!-- templates/admin/projects/financials.html -->
+{% extends "admin/base.html" %}
+
+{% block title %}Finanse projektu: {{ project.name }} - Administrator{% endblock %}
+
+{% block admin_content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>Finanse projektu: {{ project.name }}</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Panel</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('admin.projects') }}">Projekty</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('project.details', id=project.id) }}">{{ project.name }}</a></li>
+                <li class="breadcrumb-item active">Finanse</li>
+            </ol>
+        </nav>
+    </div>
+    <div>
+        <button class="btn btn-info" onclick="refreshFinancials()">
+            <i class="fas fa-sync me-2"></i>Odśwież kalkulacje
+        </button>
+        <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#setPriceModal">
+            <i class="fas fa-tag me-2"></i>Ustaw cenę sprzedaży
+        </button>
+    </div>
+</div>
+
+<!-- Główne wskaźniki -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Przychód planowany</h6>
+                <h3 class="mb-0 text-primary">{{ "{:,.2f}".format(financials.total_revenue if financials else 0) }} PLN</h3>
+                <small class="text-muted">
+                    {{ project.quantity }} szt. × {{ "{:,.2f}".format(financials.unit_price if financials else 0) }} PLN
+                </small>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Koszty całkowite</h6>
+                <h3 class="mb-0 text-danger">{{ "{:,.2f}".format(financials.total_costs if financials else 0) }} PLN</h3>
+                <small class="text-muted">
+                    {{ financials.invoice_count if financials else 0 }} faktur
+                </small>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Zysk planowany</h6>
+                <h3 class="mb-0 {% if financials and financials.profit > 0 %}text-success{% else %}text-danger{% endif %}">
+                    {{ "{:,.2f}".format(financials.profit if financials else 0) }} PLN
+                </h3>
+                <small class="text-muted">
+                    Na sztukę: {{ "{:,.2f}".format((financials.profit / project.quantity) if financials and project.quantity > 0 else 0) }} PLN
+                </small>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h6 class="text-muted mb-2">Marża</h6>
+                <h3 class="mb-0 {% if financials and financials.profit_margin > 20 %}text-success{% elif financials and financials.profit_margin > 10 %}text-warning{% else %}text-danger{% endif %}">
+                    {{ "{:.1f}".format(financials.profit_margin if financials else 0) }}%
+                </h3>
+                <small class="text-muted">
+                    {% if financials %}
+                        {% if financials.profit_margin > 20 %}
+                            <i class="fas fa-check-circle text-success"></i> Dobra marża
+                        {% elif financials.profit_margin > 10 %}
+                            <i class="fas fa-exclamation-circle text-warning"></i> Średnia marża
+                        {% else %}
+                            <i class="fas fa-times-circle text-danger"></i> Niska marża
+                        {% endif %}
+                    {% else %}
+                        Brak danych
+                    {% endif %}
+                </small>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Struktura kosztów -->
+    <div class="col-md-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Struktura kosztów</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="costChart" height="100"></canvas>
+                
+                <div class="table-responsive mt-4">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Kategoria</th>
+                                <th class="text-end">Kwota</th>
+                                <th class="text-end">% kosztów</th>
+                                <th class="text-end">% przychodu</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><i class="fas fa-cogs text-primary me-2"></i> Materiały i części</td>
+                                <td class="text-end">{{ "{:,.2f}".format(financials.material_costs if financials else 0) }} PLN</td>
+                                <td class="text-end">
+                                    {{ "{:.1f}".format((financials.material_costs / financials.total_costs * 100) if financials and financials.total_costs > 0 else 0) }}%
+                                </td>
+                                <td class="text-end">
+                                    {{ "{:.1f}".format((financials.material_costs / financials.total_revenue * 100) if financials and financials.total_revenue > 0 else 0) }}%
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><i class="fas fa-wrench text-info me-2"></i> Usługi</td>
+                                <td class="text-end">{{ "{:,.2f}".format(financials.service_costs if financials else 0) }} PLN</td>
+                                <td class="text-end">
+                                    {{ "{:.1f}".format((financials.service_costs / financials.total_costs * 100) if financials and financials.total_costs > 0 else 0) }}%
+                                </td>
+                                <td class="text-end">
+                                    {{ "{:.1f}".format((financials.service_costs / financials.total_revenue * 100) if financials and financials.total_revenue > 0 else 0) }}%
+                                </td>
+                            </tr>
+                            <tr>
+                                <td><i class="fas fa-ellipsis-h text-secondary me-2"></i> Inne</td>
+                                <td class="text-end">{{ "{:,.2f}".format(financials.other_costs if financials else 0) }} PLN</td>
+                                <td class="text-end">
+                                    {{ "{:.1f}".format((financials.other_costs / financials.total_costs * 100) if financials and financials.total_costs > 0 else 0) }}%
+                                </td>
+                                <td class="text-end">
+                                    {{ "{:.1f}".format((financials.other_costs / financials.total_revenue * 100) if financials and financials.total_revenue > 0 else 0) }}%
+                                </td>
+                            </tr>
+                            <tr class="table-active">
+                                <th>SUMA KOSZTÓW</th>
+                                <th class="text-end">{{ "{:,.2f}".format(financials.total_costs if financials else 0) }} PLN</th>
+                                <th class="text-end">100%</th>
+                                <th class="text-end">
+                                    {{ "{:.1f}".format((financials.total_costs / financials.total_revenue * 100) if financials and financials.total_revenue > 0 else 0) }}%
+                                </th>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Lista faktur -->
+        <div class="card shadow-sm">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Faktury projektu</h5>
+                <a href="{{ url_for('admin.invoices', project_id=project.id) }}" class="btn btn-sm btn-primary">
+                    <i class="fas fa-plus me-1"></i>Dodaj fakturę
+                </a>
+            </div>
+            <div class="card-body">
+                {% if invoices %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Numer</th>
+                                <th>Dostawca</th>
+                                <th>Data</th>
+                                <th class="text-end">Kwota netto</th>
+                                <th class="text-end">Kwota brutto</th>
+                                <th>Status</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for invoice in invoices %}
+                            <tr>
+                                <td>
+                                    <a href="{{ url_for('admin.invoice_details', id=invoice.id) }}">
+                                        {{ invoice.invoice_number }}
+                                    </a>
+                                </td>
+                                <td>{{ invoice.supplier.name if invoice.supplier else '-' }}</td>
+                                <td>{{ invoice.invoice_date.strftime('%d.%m.%Y') }}</td>
+                                <td class="text-end">{{ "{:,.2f}".format(invoice.net_amount) }}</td>
+                                <td class="text-end"><strong>{{ "{:,.2f}".format(invoice.total_amount) }}</strong></td>
+                                <td>
+                                    <span class="badge bg-{{ invoice.get_status_color() }}">
+                                        {{ invoice.get_status_display() }}
+                                    </span>
+                                </td>
+                                <td class="text-end">
+                                    <a href="{{ url_for('admin.invoice_details', id=invoice.id) }}" 
+                                       class="btn btn-sm btn-outline-primary">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr class="table-active">
+                                <th colspan="3">Suma</th>
+                                <th class="text-end">{{ "{:,.2f}".format(invoices_sum_net) }}</th>
+                                <th class="text-end">{{ "{:,.2f}".format(invoices_sum_total) }}</th>
+                                <th colspan="2"></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="fas fa-info-circle me-2"></i>
+                    Brak faktur przypisanych do tego projektu.
+                    <a href="{{ url_for('admin.invoices', project_id=project.id) }}" class="alert-link">
+                        Dodaj pierwszą fakturę
+                    </a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Panel boczny -->
+    <div class="col-md-4">
+        <!-- Status płatności -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Status płatności</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <div class="d-flex justify-content-between mb-1">
+                        <span>Zapłacone</span>
+                        <strong class="text-success">{{ "{:,.2f}".format(financials.paid_amount if financials else 0) }} PLN</strong>
+                    </div>
+                    <div class="d-flex justify-content-between">
+                        <span>Do zapłaty</span>
+                        <strong class="text-danger">{{ "{:,.2f}".format(financials.pending_amount if financials else 0) }} PLN</strong>
+                    </div>
+                </div>
+                
+                {% if financials and financials.total_costs > 0 %}
+                <div class="progress" style="height: 25px;">
+                    <div class="progress-bar bg-success" 
+                         style="width: {{ (financials.paid_amount / financials.total_costs * 100)|int }}%">
+                        {{ (financials.paid_amount / financials.total_costs * 100)|int }}%
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Ostrzeżenia -->
+        {% if warnings %}
+        <div class="card shadow-sm mb-4 border-warning">
+            <div class="card-header bg-warning bg-opacity-10">
+                <h5 class="mb-0">
+                    <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                    Ostrzeżenia
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    {% for warning in warnings %}
+                    <li>{{ warning }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Podsumowanie -->
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">Analiza rentowności</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="profitChart" height="200"></canvas>
+                
+                <hr>
+                
+                <dl class="row mb-0">
+                    <dt class="col-7">Próg rentowności:</dt>
+                    <dd class="col-5 text-end">
+                        {{ break_even_quantity }} szt.
+                    </dd>
+                    
+                    <dt class="col-7">Koszt jednostkowy:</dt>
+                    <dd class="col-5 text-end">
+                        {{ "{:,.2f}".format((financials.total_costs / project.quantity) if financials and project.quantity > 0 else 0) }} PLN
+                    </dd>
+                    
+                    <dt class="col-7">Zysk jednostkowy:</dt>
+                    <dd class="col-5 text-end">
+                        {{ "{:,.2f}".format((financials.profit / project.quantity) if financials and project.quantity > 0 else 0) }} PLN
+                    </dd>
+                </dl>
+                
+                {% if financials %}
+                <div class="alert alert-{{ 'success' if financials.profit > 0 else 'danger' }} mt-3 mb-0">
+                    <strong>Wynik:</strong> 
+                    Projekt {{ 'jest rentowny' if financials.profit > 0 else 'przynosi stratę' }}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal ustawiania ceny -->
+<div class="modal fade" id="setPriceModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Ustaw cenę sprzedaży</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="setPriceForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Cena jednostkowa (za fotel)</label>
+                        <div class="input-group">
+                            <input type="number" name="unit_price" class="form-control" 
+                                   step="0.01" min="0" 
+                                   value="{{ financials.unit_price if financials else '' }}"
+                                   required>
+                            <span class="input-group-text">PLN</span>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <small>
+                            <strong>Podpowiedź:</strong> 
+                            Przy aktualnych kosztach, minimalna cena dla osiągnięcia rentowności to 
+                            <strong>{{ "{:,.2f}".format((financials.total_costs / project.quantity) if financials and project.quantity > 0 else 0) }} PLN</strong>
+                        </small>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-save me-2"></i>Zapisz cenę
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+// Wykres struktury kosztów
+const costCtx = document.getElementById('costChart').getContext('2d');
+const costChart = new Chart(costCtx, {
+    type: 'doughnut',
+    data: {
+        labels: ['Materiały i części', 'Usługi', 'Inne'],
+        datasets: [{
+            data: [
+                {{ financials.material_costs if financials else 0 }},
+                {{ financials.service_costs if financials else 0 }},
+                {{ financials.other_costs if financials else 0 }}
+            ],
+            backgroundColor: ['#0d6efd', '#0dcaf0', '#6c757d']
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'right'
+            }
+        }
+    }
+});
+
+// Wykres rentowności
+const profitCtx = document.getElementById('profitChart').getContext('2d');
+const profitChart = new Chart(profitCtx, {
+    type: 'bar',
+    data: {
+        labels: ['Przychód', 'Koszty', 'Zysk'],
+        datasets: [{
+            data: [
+                {{ financials.total_revenue if financials else 0 }},
+                {{ financials.total_costs if financials else 0 }},
+                {{ financials.profit if financials else 0 }}
+            ],
+            backgroundColor: ['#0d6efd', '#dc3545', '{{ "#198754" if financials and financials.profit > 0 else "#dc3545" }}']
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                display: false
+            }
+        },
+        scales: {
+            y: {
+                beginAtZero: true
+            }
+        }
+    }
+});
+
+// Ustawienie ceny
+document.getElementById('setPriceForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const unitPrice = formData.get('unit_price');
+    
+    fetch('/admin/projects/{{ project.id }}/set-price', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ unit_price: unitPrice })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message || 'Błąd zapisywania ceny');
+        }
+    });
+});
+
+function refreshFinancials() {
+    if (confirm('Czy chcesz przeliczyć wszystkie wartości finansowe?')) {
+        fetch('/admin/projects/{{ project.id }}/refresh-financials', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        });
+    }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,373 @@
+<!-- templates/admin/invoices/dashboard.html -->
+{% extends "layout.html" %}
+
+{% block title %}Panel Faktur - Administrator{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Zarządzanie Fakturami</h2>
+    <div>
+        <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#uploadInvoiceModal">
+            <i class="fas fa-upload me-2"></i>Dodaj fakturę
+        </button>
+        <a href="{{ url_for('admin.invoice_scanner') }}" class="btn btn-success">
+            <i class="fas fa-camera me-2"></i>Skanuj fakturę
+        </a>
+    </div>
+</div>
+
+<!-- Statystyki -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Wszystkie faktury</h6>
+                        <h3 class="mb-0">{{ stats.total_invoices }}</h3>
+                    </div>
+                    <div class="icon-shape bg-primary text-white rounded-circle p-3">
+                        <i class="fas fa-file-invoice fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Do weryfikacji</h6>
+                        <h3 class="mb-0 text-warning">{{ stats.pending_verification }}</h3>
+                    </div>
+                    <div class="icon-shape bg-warning text-white rounded-circle p-3">
+                        <i class="fas fa-exclamation-triangle fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Suma kosztów</h6>
+                        <h3 class="mb-0">{{ "{:,.2f}".format(stats.total_costs) }} PLN</h3>
+                    </div>
+                    <div class="icon-shape bg-danger text-white rounded-circle p-3">
+                        <i class="fas fa-money-bill-wave fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-3">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6 class="text-muted mb-2">Niezapłacone</h6>
+                        <h3 class="mb-0 text-danger">{{ "{:,.2f}".format(stats.unpaid_amount) }} PLN</h3>
+                    </div>
+                    <div class="icon-shape bg-info text-white rounded-circle p-3">
+                        <i class="fas fa-clock fa-2x"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Filtry -->
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <form method="GET" class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Projekt</label>
+                <select name="project_id" class="form-select">
+                    <option value="">Wszystkie projekty</option>
+                    {% for project in projects %}
+                    <option value="{{ project.id }}" {% if request.args.get('project_id')|int == project.id %}selected{% endif %}>
+                        {{ project.name }} ({{ project.project_code }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Status</label>
+                <select name="status" class="form-select">
+                    <option value="">Wszystkie</option>
+                    <option value="draft" {% if request.args.get('status') == 'draft' %}selected{% endif %}>Szkic</option>
+                    <option value="verified" {% if request.args.get('status') == 'verified' %}selected{% endif %}>Zweryfikowana</option>
+                    <option value="approved" {% if request.args.get('status') == 'approved' %}selected{% endif %}>Zatwierdzona</option>
+                    <option value="paid" {% if request.args.get('status') == 'paid' %}selected{% endif %}>Zapłacona</option>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Data od</label>
+                <input type="date" name="date_from" class="form-control" value="{{ request.args.get('date_from', '') }}">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Data do</label>
+                <input type="date" name="date_to" class="form-control" value="{{ request.args.get('date_to', '') }}">
+            </div>
+            <div class="col-12">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-search me-2"></i>Filtruj
+                </button>
+                <a href="{{ url_for('admin.invoices') }}" class="btn btn-secondary">
+                    <i class="fas fa-times me-2"></i>Wyczyść
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Lista faktur -->
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-hover">
+                <thead>
+                    <tr>
+                        <th>Numer faktury</th>
+                        <th>Projekt</th>
+                        <th>Dostawca</th>
+                        <th>Data</th>
+                        <th class="text-end">Kwota netto</th>
+                        <th class="text-end">Kwota brutto</th>
+                        <th>Status</th>
+                        <th class="text-center">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for invoice in invoices %}
+                    <tr class="{% if invoice.verification_errors %}table-warning{% endif %}">
+                        <td>
+                            <a href="{{ url_for('admin.invoice_details', id=invoice.id) }}">
+                                {{ invoice.invoice_number }}
+                            </a>
+                            {% if invoice.scan_path %}
+                                <i class="fas fa-paperclip text-muted ms-1" title="Załączony skan"></i>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <a href="{{ url_for('project.details', id=invoice.project.id) }}">
+                                {{ invoice.project.name }}
+                            </a>
+                            <br>
+                            <small class="text-muted">{{ invoice.project.project_code }}</small>
+                        </td>
+                        <td>{{ invoice.supplier.name if invoice.supplier else '-' }}</td>
+                        <td>{{ invoice.invoice_date.strftime('%d.%m.%Y') }}</td>
+                        <td class="text-end">{{ "{:,.2f}".format(invoice.net_amount) }} PLN</td>
+                        <td class="text-end">
+                            <strong>{{ "{:,.2f}".format(invoice.total_amount) }} PLN</strong>
+                        </td>
+                        <td>
+                            <span class="badge bg-{{ invoice.get_status_color() }}">
+                                {{ invoice.get_status_display() }}
+                            </span>
+                            {% if invoice.verification_errors %}
+                                <i class="fas fa-exclamation-circle text-warning ms-1" 
+                                   title="Błędy weryfikacji" 
+                                   data-bs-toggle="tooltip"></i>
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{{ url_for('admin.invoice_details', id=invoice.id) }}" 
+                                   class="btn btn-outline-primary" title="Szczegóły">
+                                    <i class="fas fa-eye"></i>
+                                </a>
+                                <a href="{{ url_for('admin.edit_invoice', id=invoice.id) }}" 
+                                   class="btn btn-outline-warning" title="Edytuj">
+                                    <i class="fas fa-edit"></i>
+                                </a>
+                                {% if invoice.status == 'draft' %}
+                                <button class="btn btn-outline-success" 
+                                        onclick="verifyInvoice({{ invoice.id }})" 
+                                        title="Weryfikuj">
+                                    <i class="fas fa-check"></i>
+                                </button>
+                                {% endif %}
+                                {% if invoice.scan_path %}
+                                <a href="{{ url_for('admin.download_invoice', id=invoice.id) }}" 
+                                   class="btn btn-outline-info" title="Pobierz skan">
+                                    <i class="fas fa-download"></i>
+                                </a>
+                                {% endif %}
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        
+        <!-- Paginacja -->
+        {% if invoices.has_prev or invoices.has_next %}
+        <nav aria-label="Nawigacja stron">
+            <ul class="pagination justify-content-center mt-4">
+                <li class="page-item {% if not invoices.has_prev %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('admin.invoices', page=invoices.prev_num) }}">
+                        Poprzednia
+                    </a>
+                </li>
+                {% for page_num in invoices.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+                    {% if page_num %}
+                        <li class="page-item {% if page_num == invoices.page %}active{% endif %}">
+                            <a class="page-link" href="{{ url_for('admin.invoices', page=page_num) }}">
+                                {{ page_num }}
+                            </a>
+                        </li>
+                    {% else %}
+                        <li class="page-item disabled"><span class="page-link">...</span></li>
+                    {% endif %}
+                {% endfor %}
+                <li class="page-item {% if not invoices.has_next %}disabled{% endif %}">
+                    <a class="page-link" href="{{ url_for('admin.invoices', page=invoices.next_num) }}">
+                        Następna
+                    </a>
+                </li>
+            </ul>
+        </nav>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Modal dodawania faktury -->
+<div class="modal fade" id="uploadInvoiceModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Dodaj fakturę</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.upload_invoice') }}" enctype="multipart/form-data">
+                {{ csrf_token() }}
+                <div class="modal-body">
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="form-label">Projekt *</label>
+                            <select name="project_id" class="form-select" required>
+                                <option value="">Wybierz projekt</option>
+                                {% for project in active_projects %}
+                                <option value="{{ project.id }}">
+                                    {{ project.name }} ({{ project.project_code }})
+                                </option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Numer faktury *</label>
+                            <input type="text" name="invoice_number" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Data faktury *</label>
+                            <input type="date" name="invoice_date" class="form-control" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label">Dostawca</label>
+                            <select name="supplier_id" class="form-select">
+                                <option value="">Wybierz dostawcę</option>
+                                {% for supplier in suppliers %}
+                                <option value="{{ supplier.id }}">{{ supplier.name }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="form-label">Skan faktury</label>
+                            <input type="file" name="invoice_file" class="form-control" 
+                                   accept=".pdf,.jpg,.jpeg,.png">
+                            <div class="form-text">Dozwolone formaty: PDF, JPG, PNG (max 10MB)</div>
+                        </div>
+                        <div class="col-12">
+                            <div class="form-check">
+                                <input type="checkbox" name="auto_ocr" class="form-check-input" 
+                                       id="autoOcr" checked>
+                                <label class="form-check-label" for="autoOcr">
+                                    Automatycznie rozpoznaj tekst (OCR)
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-upload me-2"></i>Dodaj fakturę
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block styles %}
+<style>
+.icon-shape {
+    width: 60px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.table-responsive {
+    min-height: 400px;
+}
+</style>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function verifyInvoice(invoiceId) {
+    if (confirm('Czy chcesz zweryfikować tę fakturę?')) {
+        fetch(`/admin/invoices/${invoiceId}/verify`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}',
+                'Content-Type': 'application/json'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('success', 'Faktura została zweryfikowana');
+                setTimeout(() => location.reload(), 1000);
+            } else {
+                showNotification('error', data.message || 'Błąd weryfikacji');
+            }
+        });
+    }
+}
+
+function showNotification(type, message) {
+    const alertClass = type === 'success' ? 'alert-success' : 'alert-danger';
+    const alertHtml = `
+        <div class="alert ${alertClass} alert-dismissible fade show position-fixed top-0 end-0 m-3" 
+             style="z-index: 9999;">
+            ${message}
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+    `;
+    document.body.insertAdjacentHTML('beforeend', alertHtml);
+}
+
+// Inicjalizacja tooltipów
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl)
+    });
+});
+</script>
+{% endblock %}

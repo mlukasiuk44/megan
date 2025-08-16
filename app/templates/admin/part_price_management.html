@@ -1,0 +1,312 @@
+{% extends "layout.html" %}
+
+{% block title %}Zarządzanie Ceną - {{ part.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.price-form-card {
+    background: #f8f9fa;
+    border: 2px solid #dee2e6;
+    border-radius: 0.5rem;
+}
+
+.current-price-display {
+    font-size: 2rem;
+    font-weight: 700;
+    color: #28a745;
+}
+
+.price-history-timeline {
+    position: relative;
+    padding-left: 30px;
+}
+
+.price-history-timeline::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: #dee2e6;
+}
+
+.price-history-item {
+    position: relative;
+    padding: 1rem;
+    margin-bottom: 1rem;
+    background: white;
+    border: 1px solid #dee2e6;
+    border-radius: 0.375rem;
+}
+
+.price-history-item::before {
+    content: '';
+    position: absolute;
+    left: -25px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 12px;
+    height: 12px;
+    background: #007bff;
+    border: 2px solid white;
+    border-radius: 50%;
+}
+
+.price-history-item.active::before {
+    background: #28a745;
+    width: 16px;
+    height: 16px;
+    left: -27px;
+}
+
+.part-details-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.restricted-notice {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    padding: 1rem;
+    border-radius: 0.375rem;
+    margin-bottom: 1rem;
+}
+
+.restricted-notice i {
+    color: #f39c12;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Zarządzanie Ceną Części</h1>
+    <a href="{{ url_for('admin.parts_list') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do listy części
+    </a>
+</div>
+
+<div class="restricted-notice">
+    <i class="fas fa-lock me-2"></i>
+    <strong>Informacja:</strong> Ceny części są widoczne i edytowalne tylko dla administratorów systemu.
+</div>
+
+<div class="row">
+    <!-- Informacje o części -->
+    <div class="col-md-4">
+        <div class="card part-details-card mb-4">
+            <div class="card-body">
+                <h5 class="card-title text-white">{{ part.name }}</h5>
+                <p class="mb-2"><strong>Kod:</strong> {{ part.code }}</p>
+                <p class="mb-2"><strong>Kategoria:</strong> {{ part.category.name }}</p>
+                <p class="mb-2"><strong>Dostawca:</strong> {{ part.supplier.name }}</p>
+                <p class="mb-0"><strong>Status:</strong> 
+                    {% if part.status == 'active' %}
+                        <span class="badge bg-success">Aktywna</span>
+                    {% else %}
+                        <span class="badge bg-secondary">{{ part.status }}</span>
+                    {% endif %}
+                </p>
+            </div>
+        </div>
+        
+        <!-- Aktualna cena -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Aktualna Cena</h5>
+            </div>
+            <div class="card-body text-center">
+                {% if current_price %}
+                    <div class="current-price-display">
+                        {{ "{:.2f}".format(current_price.price) }} {{ current_price.currency }}
+                    </div>
+                    <p class="text-muted mb-0">
+                        Obowiązuje od: {{ current_price.valid_from.strftime('%Y-%m-%d') }}
+                    </p>
+                    {% if current_price.notes %}
+                        <small class="text-muted">{{ current_price.notes }}</small>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted">Brak określonej ceny</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <!-- Formularz dodawania/edycji ceny -->
+    <div class="col-md-8">
+        <div class="card price-form-card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Ustaw Nową Cenę</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST" id="priceForm">
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="price" class="form-label">Cena jednostkowa</label>
+                            <div class="input-group">
+                                <input type="number" 
+                                       class="form-control" 
+                                       id="price" 
+                                       name="price" 
+                                       step="0.01" 
+                                       min="0.01" 
+                                       required
+                                       placeholder="0.00">
+                                <select class="form-select" name="currency" style="max-width: 100px;">
+                                    <option value="PLN" selected>PLN</option>
+                                    <option value="EUR">EUR</option>
+                                    <option value="USD">USD</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6 mb-3">
+                            <label for="notes" class="form-label">Uwagi (opcjonalne)</label>
+                            <input type="text" 
+                                   class="form-control" 
+                                   id="notes" 
+                                   name="notes" 
+                                   placeholder="np. Promocja, Nowy dostawca">
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Ustawienie nowej ceny automatycznie dezaktywuje poprzednią cenę. 
+                        Historia zmian cen jest zachowywana.
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <button type="button" class="btn btn-outline-secondary" onclick="resetForm()">
+                            Anuluj
+                        </button>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save me-1"></i> Zapisz Cenę
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Historia cen -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Historia Cen</h5>
+            </div>
+            <div class="card-body">
+                {% if price_history %}
+                <div class="price-history-timeline">
+                    {% for price in price_history %}
+                    <div class="price-history-item {% if price.is_active %}active{% endif %}">
+                        <div class="d-flex justify-content-between align-items-start">
+                            <div>
+                                <h6 class="mb-1">
+                                    {{ "{:.2f}".format(price.price) }} {{ price.currency }}
+                                    {% if price.is_active %}
+                                        <span class="badge bg-success ms-2">Aktualna</span>
+                                    {% endif %}
+                                </h6>
+                                <p class="mb-1 text-muted">
+                                    <small>
+                                        Od: {{ price.valid_from.strftime('%Y-%m-%d %H:%M') }}
+                                        {% if price.valid_to %}
+                                            <br>Do: {{ price.valid_to.strftime('%Y-%m-%d %H:%M') }}
+                                        {% endif %}
+                                    </small>
+                                </p>
+                                {% if price.notes %}
+                                    <p class="mb-0"><small>{{ price.notes }}</small></p>
+                                {% endif %}
+                            </div>
+                            <div class="text-muted">
+                                <small>
+                                    Dodane przez: {{ price.creator.username }}<br>
+                                    {{ price.created_at.strftime('%Y-%m-%d') }}
+                                </small>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="text-muted text-center">Brak historii cen dla tej części</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Podsumowanie wpływu ceny -->
+<div class="card mt-4">
+    <div class="card-header bg-info text-white">
+        <h5 class="card-title mb-0">Wpływ Ceny na Projekty</h5>
+    </div>
+    <div class="card-body">
+        <p>Ta część jest używana w następujących aktywnych projektach:</p>
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Projekt</th>
+                        <th>Ilość</th>
+                        <th>Aktualny koszt</th>
+                        <th>Nowy koszt</th>
+                        <th>Różnica</th>
+                    </tr>
+                </thead>
+                <tbody id="projectImpactTable">
+                    <!-- Dynamically populated -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function resetForm() {
+    document.getElementById('priceForm').reset();
+}
+
+// Walidacja formularza
+document.getElementById('priceForm').addEventListener('submit', function(e) {
+    const price = document.getElementById('price').value;
+    if (parseFloat(price) <= 0) {
+        e.preventDefault();
+        alert('Cena musi być większa od 0');
+        return false;
+    }
+    
+    if (!confirm('Czy na pewno chcesz ustawić nową cenę? Ta operacja jest nieodwracalna.')) {
+        e.preventDefault();
+        return false;
+    }
+});
+
+// Obliczanie wpływu zmiany ceny
+document.getElementById('price').addEventListener('input', function() {
+    const newPrice = parseFloat(this.value) || 0;
+    const currentPrice = {{ current_price.price if current_price else 0 }};
+    
+    // Tu można dodać AJAX request do pobrania projektów używających tę część
+    // i obliczenia różnicy kosztów
+    updateProjectImpact(newPrice, currentPrice);
+});
+
+function updateProjectImpact(newPrice, currentPrice) {
+    // Przykładowa implementacja - w rzeczywistości dane byłyby pobierane z serwera
+    const impactTable = document.getElementById('projectImpactTable');
+    
+    if (newPrice > 0 && newPrice !== currentPrice) {
+        const difference = ((newPrice - currentPrice) / currentPrice * 100).toFixed(2);
+        const differenceClass = newPrice > currentPrice ? 'text-danger' : 'text-success';
+        const differenceIcon = newPrice > currentPrice ? 'fa-arrow-up' : 'fa-arrow-down';
+        
+        // Tutaj byłaby logika wyświetlania projektów
+    }
+}
+</script>
+{% endblock %}

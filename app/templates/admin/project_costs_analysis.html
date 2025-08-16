@@ -1,0 +1,282 @@
+{% extends "layout.html" %}
+
+{% block title %}Analiza kosztów - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.cost-summary {
+    background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 0.5rem;
+    text-align: center;
+}
+
+.cost-summary h2 {
+    font-size: 3rem;
+    font-weight: 700;
+    margin-bottom: 0;
+}
+
+.warning-card {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    padding: 1rem;
+    border-radius: 0.375rem;
+}
+
+.cost-breakdown-chart {
+    height: 400px;
+}
+
+.no-price-warning {
+    background: #f8d7da;
+    border: 1px solid #f5c6cb;
+    padding: 1rem;
+    border-radius: 0.375rem;
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <h1 class="h3">Analiza kosztów projektu</h1>
+    <div>
+        <button class="btn btn-primary me-2" onclick="window.print()">
+            <i class="fas fa-print me-1"></i> Drukuj
+        </button>
+        <a href="{{ url_for('admin.project_prices', project_id=project.id) }}" class="btn btn-warning">
+            <i class="fas fa-edit me-1"></i> Edytuj ceny
+        </a>
+        <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Powrót
+        </a>
+    </div>
+</div>
+
+<!-- Podsumowanie -->
+<div class="row">
+    <div class="col-md-4">
+        <div class="cost-summary mb-4">
+            <h5 class="mb-3">Całkowity koszt projektu</h5>
+            <h2>{{ "{:,.2f}".format(total_cost) }}</h2>
+            <p class="mb-0">PLN</p>
+        </div>
+    </div>
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h5>Informacje o projekcie</h5>
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Model:</strong> {{ project.chair_model.name }}</p>
+                        <p><strong>Ilość:</strong> {{ project.quantity }} szt.</p>
+                        <p><strong>Termin:</strong> {{ project.deadline.strftime('%Y-%m-%d') }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Koszt na fotel:</strong> {{ "{:,.2f}".format(total_cost / project.quantity if project.quantity > 0 else 0) }} PLN</p>
+                        <p><strong>Status:</strong> 
+                            <span class="badge bg-{{ 'success' if project.status == 'completed' else 'primary' }}">
+                                {{ project.status }}
+                            </span>
+                        </p>
+                        <p><strong>Utworzony przez:</strong> {{ project.creator.username }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Ostrzeżenie o brakujących cenach -->
+{% if parts_without_prices %}
+<div class="no-price-warning mb-4">
+    <h5><i class="fas fa-exclamation-triangle me-2"></i>Uwaga: Brakujące ceny</h5>
+    <p>Następujące części nie mają określonych cen:</p>
+    <ul>
+        {% for part in parts_without_prices %}
+        <li>{{ part.name }} ({{ part.code }}) - Ilość: {{ part.required_quantity }}</li>
+        {% endfor %}
+    </ul>
+    <a href="{{ url_for('admin.project_prices', project_id=project.id) }}" class="btn btn-sm btn-warning">
+        <i class="fas fa-edit me-1"></i> Uzupełnij ceny
+    </a>
+</div>
+{% endif %}
+
+<!-- Szczegółowy rozkład kosztów -->
+{% if costs_data %}
+<div class="card mb-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Szczegółowy rozkład kosztów</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Kod</th>
+                        <th>Nazwa części</th>
+                        <th>Ilość</th>
+                        <th>Cena jedn.</th>
+                        <th>Wartość</th>
+                        <th>% kosztu</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cost in costs_data %}
+                    <tr>
+                        <td>{{ cost.code }}</td>
+                        <td>{{ cost.name }}</td>
+                        <td>{{ cost.required_quantity }}</td>
+                        <td>{{ "{:.2f}".format(cost.price) }} {{ cost.currency }}</td>
+                        <td>{{ "{:,.2f}".format(cost.total_cost) }} {{ cost.currency }}</td>
+                        <td>
+                            <div class="progress" style="height: 20px;">
+                                <div class="progress-bar" 
+                                     style="width: {{ (cost.total_cost / total_cost * 100)|round(1) }}%">
+                                    {{ (cost.total_cost / total_cost * 100)|round(1) }}%
+                                </div>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="fw-bold">
+                        <td colspan="4" class="text-end">SUMA:</td>
+                        <td colspan="2">{{ "{:,.2f}".format(total_cost) }} PLN</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+        
+        <!-- Wykres -->
+        <div class="cost-breakdown-chart mt-4">
+            <canvas id="costChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<!-- Top 5 najdroższych części -->
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Top 5 najdroższych części</h5>
+            </div>
+            <div class="card-body">
+                <ol>
+                    {% for cost in costs_data|sort(attribute='total_cost', reverse=True)[:5] %}
+                    <li>
+                        <strong>{{ cost.name }}</strong><br>
+                        {{ "{:,.2f}".format(cost.total_cost) }} PLN 
+                        ({{ (cost.total_cost / total_cost * 100)|round(1) }}%)
+                    </li>
+                    {% endfor %}
+                </ol>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Statystyki</h5>
+            </div>
+            <div class="card-body">
+                <ul class="list-unstyled">
+                    <li><strong>Liczba różnych części:</strong> {{ costs_data|length }}</li>
+                    <li><strong>Średni koszt części:</strong> 
+                        {{ "{:,.2f}".format(total_cost / costs_data|length if costs_data else 0) }} PLN
+                    </li>
+                    <li><strong>Najdroższa część:</strong> 
+                        {% set max_cost = costs_data|max(attribute='total_cost') %}
+                        {{ max_cost.name }} ({{ "{:,.2f}".format(max_cost.total_cost) }} PLN)
+                    </li>
+                    <li><strong>Najtańsza część:</strong> 
+                        {% set min_cost = costs_data|min(attribute='total_cost') %}
+                        {{ min_cost.name }} ({{ "{:,.2f}".format(min_cost.total_cost) }} PLN)
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>
+{% else %}
+<div class="warning-card">
+    <h5>Brak danych o kosztach</h5>
+    <p>Ten projekt nie ma jeszcze określonych cen części.</p>
+    <a href="{{ url_for('admin.project_prices', project_id=project.id) }}" class="btn btn-warning">
+        <i class="fas fa-edit me-1"></i> Dodaj ceny
+    </a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+{% if costs_data %}
+// Dane dla wykresu
+const costData = [
+    {% for cost in costs_data|sort(attribute='total_cost', reverse=True)[:10] %}
+    {
+        name: "{{ cost.name }}",
+        value: {{ cost.total_cost }},
+        percentage: {{ (cost.total_cost / total_cost * 100)|round(2) }}
+    },
+    {% endfor %}
+];
+
+// Jeśli jest więcej niż 10 części, dodaj "Pozostałe"
+{% if costs_data|length > 10 %}
+const remainingSum = {{ costs_data|sort(attribute='total_cost', reverse=True)[10:]|sum(attribute='total_cost') }};
+costData.push({
+    name: "Pozostałe",
+    value: remainingSum,
+    percentage: {{ (remainingSum / total_cost * 100)|round(2) }}
+});
+{% endif %}
+
+// Wykres kołowy
+const ctx = document.getElementById('costChart').getContext('2d');
+new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+        labels: costData.map(item => item.name),
+        datasets: [{
+            data: costData.map(item => item.value),
+            backgroundColor: [
+                '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
+                '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#36A2EB',
+                '#FFCE56'
+            ]
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'right',
+            },
+            tooltip: {
+                callbacks: {
+                    label: function(context) {
+                        const item = costData[context.dataIndex];
+                        return `${item.name}: ${item.value.toFixed(2)} PLN (${item.percentage}%)`;
+                    }
+                }
+            }
+        }
+    }
+});
+{% endif %}
+</script>
+{% endblock %}

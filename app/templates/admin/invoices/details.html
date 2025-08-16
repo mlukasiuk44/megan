@@ -1,0 +1,487 @@
+<!-- templates/admin/invoices/details.html -->
+{% extends "layout.html" %}
+
+{% block title %}Faktura {{ invoice.invoice_number }} - Administrator{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h2>Faktura: {{ invoice.invoice_number }}</h2>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Panel</a></li>
+                <li class="breadcrumb-item"><a href="{{ url_for('admin.invoices') }}">Faktury</a></li>
+                <li class="breadcrumb-item active">{{ invoice.invoice_number }}</li>
+            </ol>
+        </nav>
+    </div>
+    <div>
+        <a href="{{ url_for('admin.edit_invoice', id=invoice.id) }}" class="btn btn-warning">
+            <i class="fas fa-edit me-2"></i>Edytuj
+        </a>
+        {% if invoice.scan_path %}
+        <a href="{{ url_for('admin.download_invoice', id=invoice.id) }}" class="btn btn-info">
+            <i class="fas fa-download me-2"></i>Pobierz skan
+        </a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row">
+    <!-- Informacje podstawowe -->
+    <div class="col-md-8">
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Informacje o fakturze</h5>
+            </div>
+            <div class="card-body">
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>Status:</strong> 
+                            <span class="badge bg-{{ invoice.get_status_color() }}">
+                                {{ invoice.get_status_display() }}
+                            </span>
+                        </p>
+                        <p><strong>Projekt:</strong> 
+                            <a href="{{ url_for('project.details', id=invoice.project.id) }}">
+                                {{ invoice.project.name }}
+                            </a>
+                            <br>
+                            <small class="text-muted">Kod: {{ invoice.project.project_code }}</small>
+                        </p>
+                        <p><strong>Dostawca:</strong> 
+                            {{ invoice.supplier.name if invoice.supplier else 'Nie określono' }}
+                        </p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>Data wystawienia:</strong> {{ invoice.invoice_date.strftime('%d.%m.%Y') }}</p>
+                        <p><strong>Termin płatności:</strong> 
+                            {{ invoice.due_date.strftime('%d.%m.%Y') if invoice.due_date else '-' }}
+                        </p>
+                        <p><strong>Data zapłaty:</strong> 
+                            {{ invoice.payment_date.strftime('%d.%m.%Y') if invoice.payment_date else '-' }}
+                        </p>
+                        <p><strong>Dodano przez:</strong> {{ invoice.created_by.username }}</p>
+                        <p><strong>Data dodania:</strong> {{ invoice.created_at.strftime('%d.%m.%Y %H:%M') }}</p>
+                    </div>
+                </div>
+                
+                {% if invoice.notes %}
+                <hr>
+                <p><strong>Uwagi:</strong></p>
+                <p class="mb-0">{{ invoice.notes }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Pozycje faktury -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">Pozycje faktury</h5>
+                <button class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#addItemModal">
+                    <i class="fas fa-plus me-1"></i>Dodaj pozycję
+                </button>
+            </div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>Opis</th>
+                                <th>Typ</th>
+                                <th class="text-center">Ilość</th>
+                                <th class="text-end">Cena jedn.</th>
+                                <th class="text-end">Wartość</th>
+                                <th class="text-center">Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in invoice.items %}
+                            <tr>
+                                <td>
+                                    {{ item.description }}
+                                    {% if item.part %}
+                                        <br><small class="text-muted">
+                                            Część: {{ item.part.name }} ({{ item.part.category.name }})
+                                        </small>
+                                    {% elif item.manual_part %}
+                                        <br><small class="text-muted">
+                                            Część ręczna: {{ item.manual_part.part_name }}
+                                        </small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if item.item_type == 'part' %}
+                                        <span class="badge bg-primary">Część</span>
+                                    {% elif item.item_type == 'service' %}
+                                        <span class="badge bg-info">Usługa</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Inne</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">{{ item.quantity }}</td>
+                                <td class="text-end">{{ "{:,.2f}".format(item.unit_price) }} PLN</td>
+                                <td class="text-end"><strong>{{ "{:,.2f}".format(item.total_price) }} PLN</strong></td>
+                                <td class="text-center">
+                                    <button class="btn btn-sm btn-outline-warning" 
+                                            onclick="editItem({{ item.id }})">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button class="btn btn-sm btn-outline-danger" 
+                                            onclick="deleteItem({{ item.id }})">
+                                        <i class="fas fa-trash"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                        <tfoot>
+                            <tr>
+                                <th colspan="4" class="text-end">Suma netto:</th>
+                                <th class="text-end">{{ "{:,.2f}".format(invoice.net_amount) }} PLN</th>
+                                <th></th>
+                            </tr>
+                            <tr>
+                                <th colspan="4" class="text-end">VAT (23%):</th>
+                                <th class="text-end">{{ "{:,.2f}".format(invoice.vat_amount) }} PLN</th>
+                                <th></th>
+                            </tr>
+                            <tr class="table-active">
+                                <th colspan="4" class="text-end">Suma brutto:</th>
+                                <th class="text-end text-primary">
+                                    <h5 class="mb-0">{{ "{:,.2f}".format(invoice.total_amount) }} PLN</h5>
+                                </th>
+                                <th></th>
+                            </tr>
+                        </tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Weryfikacja -->
+        {% if invoice.verification_errors %}
+        <div class="card shadow-sm border-warning">
+            <div class="card-header bg-warning bg-opacity-10">
+                <h5 class="mb-0">
+                    <i class="fas fa-exclamation-triangle text-warning me-2"></i>
+                    Błędy weryfikacji
+                </h5>
+            </div>
+            <div class="card-body">
+                <ul class="mb-0">
+                    {% for error in invoice.verification_errors|tojson|safe %}
+                    <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Panel boczny -->
+    <div class="col-md-4">
+        <!-- Skan faktury -->
+        {% if invoice.scan_path %}
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Podgląd skanu</h5>
+            </div>
+            <div class="card-body text-center">
+                {% if invoice.scan_path.endswith('.pdf') %}
+                <embed src="{{ url_for('admin.invoice_scan', id=invoice.id) }}" 
+                       type="application/pdf" width="100%" height="400px">
+                {% else %}
+                <img src="{{ url_for('admin.invoice_scan', id=invoice.id) }}" 
+                     class="img-fluid" alt="Skan faktury">
+                {% endif %}
+                <div class="mt-3">
+                    <a href="{{ url_for('admin.download_invoice', id=invoice.id) }}" 
+                       class="btn btn-sm btn-info">
+                        <i class="fas fa-download me-1"></i>Pobierz pełny rozmiar
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Akcje -->
+        <div class="card shadow-sm mb-4">
+            <div class="card-header">
+                <h5 class="mb-0">Akcje</h5>
+            </div>
+            <div class="card-body">
+                <div class="d-grid gap-2">
+                    {% if invoice.status == 'draft' %}
+                    <button class="btn btn-success" onclick="verifyInvoice()">
+                        <i class="fas fa-check me-2"></i>Weryfikuj fakturę
+                    </button>
+                    {% elif invoice.status == 'verified' %}
+                    <button class="btn btn-primary" onclick="approveInvoice()">
+                        <i class="fas fa-stamp me-2"></i>Zatwierdź fakturę
+                    </button>
+                    {% elif invoice.status == 'approved' %}
+                    <button class="btn btn-info" onclick="markAsPaid()">
+                        <i class="fas fa-money-check me-2"></i>Oznacz jako zapłaconą
+                    </button>
+                    {% endif %}
+                    
+                    <hr>
+                    
+                    <button class="btn btn-warning" onclick="recalculateInvoice()">
+                        <i class="fas fa-calculator me-2"></i>Przelicz sumy
+                    </button>
+                    
+                    {% if not invoice.scan_path %}
+                    <button class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#uploadScanModal">
+                        <i class="fas fa-paperclip me-2"></i>Dodaj skan
+                    </button>
+                    {% endif %}
+                    
+                    <button class="btn btn-danger" onclick="deleteInvoice()">
+                        <i class="fas fa-trash me-2"></i>Usuń fakturę
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Powiązanie z częściami -->
+        <div class="card shadow-sm">
+            <div class="card-header">
+                <h5 class="mb-0">Powiązane części projektu</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">
+                    Części zamówione w projekcie, które mogą być na tej fakturze:
+                </p>
+                <div class="list-group list-group-flush">
+                    {% for part in project_parts %}
+                    <div class="list-group-item px-0">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>{{ part.part.name if part.part else part.part_name }}</strong><br>
+                                <small class="text-muted">
+                                    Ilość: {{ part.required_quantity }} | 
+                                    Status: {{ part.get_status_display() }}
+                                </small>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary" 
+                                    onclick="addPartToInvoice({{ part.id }}, '{{ 'standard' if part.part else 'manual' }}')">
+                                <i class="fas fa-plus"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal dodawania pozycji -->
+<div class="modal fade" id="addItemModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Dodaj pozycję do faktury</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="addItemForm">
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">Typ pozycji</label>
+                        <select name="item_type" class="form-select" onchange="togglePartSelection(this)">
+                            <option value="part">Część</option>
+                            <option value="service">Usługa</option>
+                            <option value="other">Inne</option>
+                        </select>
+                    </div>
+                    
+                    <div id="partSelection" class="mb-3">
+                        <label class="form-label">Wybierz część z projektu</label>
+                        <select name="part_id" class="form-select">
+                            <option value="">-- Wybierz część --</option>
+                            {% for part in available_parts %}
+                            <option value="{{ part.id }}" data-type="{{ 'standard' if part.part else 'manual' }}">
+                                {{ part.part.name if part.part else part.part_name }} 
+                                (Ilość: {{ part.required_quantity }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Opis *</label>
+                        <input type="text" name="description" class="form-control" required>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="mb-3">
+                                <label class="form-label">Ilość *</label>
+                                <input type="number" name="quantity" class="form-control" 
+                                       value="1" min="1" required>
+                            </div>
+                        </div>
+                        <div class="col-md-8">
+                            <div class="mb-3">
+                                <label class="form-label">Cena jednostkowa (netto) *</label>
+                                <div class="input-group">
+                                    <input type="number" name="unit_price" class="form-control" 
+                                           step="0.01" min="0" required>
+                                    <span class="input-group-text">PLN</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">
+                        <i class="fas fa-plus me-2"></i>Dodaj pozycję
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+const invoiceId = {{ invoice.id }};
+
+function togglePartSelection(select) {
+    const partSelection = document.getElementById('partSelection');
+    partSelection.style.display = select.value === 'part' ? 'block' : 'none';
+}
+
+// Dodawanie pozycji
+document.getElementById('addItemForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData);
+    
+    fetch(`/admin/invoices/${invoiceId}/items`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message || 'Błąd dodawania pozycji');
+        }
+    });
+});
+
+function deleteItem(itemId) {
+    if (confirm('Czy na pewno usunąć tę pozycję?')) {
+        fetch(`/admin/invoices/items/${itemId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            }
+        });
+    }
+}
+
+function verifyInvoice() {
+    if (confirm('Czy chcesz zweryfikować tę fakturę?')) {
+        updateInvoiceStatus('verified');
+    }
+}
+
+function approveInvoice() {
+    if (confirm('Czy chcesz zatwierdzić tę fakturę?')) {
+        updateInvoiceStatus('approved');
+    }
+}
+
+function markAsPaid() {
+    const paymentDate = prompt('Podaj datę zapłaty (RRRR-MM-DD):', new Date().toISOString().split('T')[0]);
+    if (paymentDate) {
+        updateInvoiceStatus('paid', { payment_date: paymentDate });
+    }
+}
+
+function updateInvoiceStatus(status, additionalData = {}) {
+    fetch(`/admin/invoices/${invoiceId}/status`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify({ status, ...additionalData })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert(data.message || 'Błąd aktualizacji statusu');
+        }
+    });
+}
+
+function recalculateInvoice() {
+    fetch(`/admin/invoices/${invoiceId}/recalculate`, {
+        method: 'POST',
+        headers: {
+            'X-CSRFToken': '{{ csrf_token() }}'
+        }
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('Sumy zostały przeliczone');
+            location.reload();
+        }
+    });
+}
+
+function deleteInvoice() {
+    if (confirm('Czy na pewno chcesz usunąć tę fakturę? Ta operacja jest nieodwracalna!')) {
+        fetch(`/admin/invoices/${invoiceId}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                window.location.href = '{{ url_for("admin.invoices") }}';
+            }
+        });
+    }
+}
+
+function addPartToInvoice(partId, partType) {
+    // Automatycznie dodaj część do faktury
+    const modal = new bootstrap.Modal(document.getElementById('addItemModal'));
+    modal.show();
+    
+    // Ustaw wartości w formularzu
+    document.querySelector('[name="item_type"]').value = 'part';
+    // Znajdź odpowiednią opcję w select
+    const partSelect = document.querySelector('[name="part_id"]');
+    for (let option of partSelect.options) {
+        if (option.value == partId && option.dataset.type == partType) {
+            option.selected = true;
+            break;
+        }
+    }
+}
+</script>
+{% endblock %}

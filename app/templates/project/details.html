@@ -1,0 +1,782 @@
+{% extends "layout.html" %}
+
+
+{% block title %}Szczegóły projektu - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.model-thumbnail {
+    width: 120px;
+    height: 120px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+.status-badge {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+}
+
+.progress-thin {
+    height: 0.5rem;
+}
+
+.progress-label {
+    font-size: 0.875rem;
+    margin-bottom: 0.25rem;
+}
+
+.part-status {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 0.5rem;
+}
+
+.part-status-pending { background-color: #6c757d; }
+.part-status-approved { background-color: #17a2b8; }
+.part-status-ordered { background-color: #ffc107; }
+.part-status-received { background-color: #28a745; }
+
+.ticket-stats {
+    text-align: center;
+    padding: 1rem;
+}
+
+.ticket-stats h4 {
+    margin-bottom: 0.5rem;
+}
+
+.ticket-stats small {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.config-section {
+    margin-bottom: 1.5rem;
+}
+
+.config-section h6 {
+    color: #495057;
+    border-bottom: 2px solid #dee2e6;
+    padding-bottom: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.config-row {
+    display: flex;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #f8f9fa;
+}
+
+.config-label {
+    font-weight: 600;
+    color: #6c757d;
+    min-width: 200px;
+}
+
+.config-value {
+    color: #212529;
+}
+
+.config-value.empty {
+    color: #6c757d;
+    font-style: italic;
+}
+
+/* Nowe style dla dwupoziomowego paska postępu */
+.dual-progress {
+    position: relative;
+    height: 20px;
+    background: #e9ecef;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 4px;
+}
+
+.progress-bar-ordered {
+    position: absolute;
+    height: 100%;
+    background: #ffc107;
+    transition: width 0.3s ease;
+    z-index: 1;
+}
+
+.progress-bar-received {
+    position: absolute;
+    height: 100%;
+    background: #28a745;
+    transition: width 0.3s ease;
+    z-index: 2;
+}
+
+.progress-legend {
+    display: flex;
+    gap: 15px;
+    margin-top: 5px;
+    font-size: 0.75rem;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.legend-color {
+    width: 12px;
+    height: 12px;
+    border-radius: 2px;
+}
+
+.legend-color.ordered { background: #ffc107; }
+.legend-color.received { background: #28a745; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Projekt: {{ project.name }}</h1>
+    <div>
+        {% if project.status in ['approved', 'in_progress'] %}
+        <a href="{{ url_for('production.card', project_id=project.id) }}" class="btn btn-success me-2">
+            <i class="fas fa-tasks me-1"></i> Karta produkcyjna
+        </a>
+        {% endif %}
+        
+        {% if project.status in ['submitted', 'rejected'] %}
+        <a href="{{ url_for('project.edit', id=project.id) }}" class="btn btn-warning me-2">
+            <i class="fas fa-edit me-1"></i> Edytuj
+        </a>
+        {% endif %}
+        
+        <a href="{{ url_for('project.list') }}" class="btn btn-outline-primary">
+            <i class="fas fa-arrow-left me-1"></i> Powrót do listy
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <!-- Główne informacje o projekcie -->
+    <div class="col-md-4">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Informacje podstawowe</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Klient:</strong> {{ project.client_name }}</p>
+                <p class="mb-2"><strong>Status:</strong> 
+                    <span class="badge status-badge bg-{{ 'success' if project.status == 'approved' else 'warning' if project.status == 'submitted' else 'danger' }}">
+                        {{ project.get_status_display() }}
+                    </span>
+                </p>
+                <p class="mb-2"><strong>Priorytet:</strong>
+                    <span class="badge bg-{{ 'danger' if project.priority == 'very_urgent' else 'warning' if project.priority == 'urgent' else 'success' }}">
+                        {{ project.get_priority_display() }}
+                    </span>
+                </p>
+                <p class="mb-2"><strong>Termin realizacji:</strong> {{ project.deadline.strftime('%Y-%m-%d') }}</p>
+                <p class="mb-2"><strong>Utworzony przez:</strong> {{ project.creator.username }}</p>
+                <p class="mb-2"><strong>Data utworzenia:</strong> {{ project.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                
+                {% if project.hall_plan_path %}
+                <p class="mb-2">
+                    <strong>Plan sali:</strong>
+                    <a href="{{ url_for('static', filename='uploads/hall_plans/' + project.hall_plan_path) }}" 
+                       target="_blank" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-file-pdf me-1"></i> Wyświetl plan
+                    </a>
+                </p>
+                {% endif %}
+                
+                {% if project.technical_drawing_path %}
+                <p class="mb-2">
+                    <strong>Rysunek techniczny:</strong>
+                    <a href="{{ url_for('static', filename='uploads/technical_drawings/' + project.technical_drawing_path) }}" 
+                       target="_blank" class="btn btn-sm btn-outline-primary">
+                        <i class="fas fa-file-pdf me-1"></i> Wyświetl rysunek
+                    </a>
+                </p>
+                {% endif %}
+                
+                {% if project.status in ['approved', 'in_progress', 'completed'] %}
+                <div class="mt-3">
+                    <div class="progress-label d-flex justify-content-between">
+                        <span>Postęp realizacji</span>
+                        <span>{{ project.completion_percentage() }}%</span>
+                    </div>
+                    <div class="progress">
+                        <div class="progress-bar" role="progressbar" 
+                             style="width: {{ project.completion_percentage() }}%;">
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Ilości -->
+        <div class="card mb-4">
+            <div class="card-header bg-info text-white">
+                <h5 class="card-title mb-0">Ilości</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Całkowita ilość miejsc:</strong> {{ project.quantity }}</p>
+                {% if project.quantity_1person > 0 %}
+                <p class="mb-2"><strong>Fotele 1-osobowe:</strong> {{ project.quantity_1person }}</p>
+                {% endif %}
+                {% if project.quantity_2person > 0 %}
+                <p class="mb-2"><strong>Fotele 2-osobowe:</strong> {{ project.quantity_2person }}</p>
+                {% endif %}
+                {% if project.quantity_straponteny > 0 %}
+                <p class="mb-2"><strong>Straponteny:</strong> {{ project.quantity_straponteny }}</p>
+                {% endif %}
+            </div>
+        </div>
+        
+        <!-- Montaż -->
+        <div class="card mb-4">
+            <div class="card-header bg-secondary text-white">
+                <h5 class="card-title mb-0">Informacje o montażu</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-2"><strong>Wymaga montażu:</strong> {{ 'Tak' if project.assembly_required else 'Nie' }}</p>
+                <p class="mb-2"><strong>Montaż do podłogi:</strong> {{ 'Tak' if project.mounting_to_floor else 'Nie' }}</p>
+                <p class="mb-2"><strong>Pochył widowni:</strong> {{ project.hall_slope_percentage }}%</p>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Konfiguracja krzesła -->
+    <div class="col-md-8">
+        {% if project.configuration %}
+        <div class="card mb-4">
+            <div class="card-header bg-success text-white">
+                <h5 class="card-title mb-0">Konfiguracja krzesła</h5>
+            </div>
+            <div class="card-body">
+                <!-- Zagłówek -->
+                <div class="config-section">
+                    <h6>Zagłówek</h6>
+                    <div class="config-row">
+                        <span class="config-label">Czy z zagłówkiem:</span>
+                        <span class="config-value">{{ 'Tak' if project.configuration.has_headrest else 'Nie' }}</span>
+                    </div>
+                </div>
+                
+                <!-- Siedzisko -->
+                <div class="config-section">
+                    <h6>Siedzisko</h6>
+                    <div class="config-row">
+                        <span class="config-label">Typ siedziska:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.seat_type }}">
+                            {{ project.configuration.seat_type or 'Nie określono' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Typ pianki:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.seat_foam_type }}">
+                            {{ project.configuration.seat_foam_type or 'Nie określono' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Rama/wkład siedziska:</span>
+                        <span class="config-value">{{ 'Tak' if project.configuration.seat_frame else 'Nie' }}</span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Osłona siedziska:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.seat_cover }}">
+                            {{ project.configuration.seat_cover or 'Brak' }}
+                        </span>
+                    </div>
+                    {% if project.configuration.seat_width %}
+                    <div class="config-row">
+                        <span class="config-label">Szerokość siedziska:</span>
+                        <span class="config-value">{{ project.configuration.seat_width }} cm</span>
+                    </div>
+                    {% endif %}
+                    {% if project.configuration.seat_depth %}
+                    <div class="config-row">
+                        <span class="config-label">Głębokość siedziska:</span>
+                        <span class="config-value">{{ project.configuration.seat_depth }} cm</span>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Oparcie -->
+                <div class="config-section">
+                    <h6>Oparcie</h6>
+                    {% if project.configuration.backrest_height %}
+                    <div class="config-row">
+                        <span class="config-label">Wysokość oparcia:</span>
+                        <span class="config-value">{{ project.configuration.backrest_height }} cm</span>
+                    </div>
+                    {% endif %}
+                    <div class="config-row">
+                        <span class="config-label">Typ oparcia:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.backrest_type }}">
+                            {{ project.configuration.backrest_type or 'Nie określono' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Typ pianki:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.backrest_foam_type }}">
+                            {{ project.configuration.backrest_foam_type or 'Nie określono' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Rama/wkład oparcia:</span>
+                        <span class="config-value">{{ 'Tak' if project.configuration.backrest_frame else 'Nie' }}</span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Osłona oparcia:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.backrest_cover }}">
+                            {{ project.configuration.backrest_cover or 'Brak' }}
+                        </span>
+                    </div>
+                </div>
+                
+                <!-- Tkanina -->
+                <div class="config-section">
+                    <h6>Tkanina i przeszycia</h6>
+                    <div class="config-row">
+                        <span class="config-label">Rodzaj tkaniny:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.fabric_type }}">
+                            {{ project.configuration.fabric_type or 'Nie określono' }}
+                        </span>
+                    </div>
+                    {% if project.configuration.stitching_pattern %}
+                    <div class="config-row">
+                        <span class="config-label">Wzór przeszycia:</span>
+                        <span class="config-value">{{ project.configuration.stitching_pattern }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Podłokietniki -->
+                <div class="config-section">
+                    <h6>Podłokietniki</h6>
+                    <div class="config-row">
+                        <span class="config-label">Typ podłokietnika:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.armrest_type }}">
+                            {{ project.configuration.armrest_type or 'Nie określono' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Wkład podłokietnika:</span>
+                        <span class="config-value">{{ 'Tak' if project.configuration.armrest_insert else 'Nie' }}</span>
+                    </div>
+                </div>
+                
+                <!-- Akcesoria -->
+                <div class="config-section">
+                    <h6>Akcesoria</h6>
+                    <div class="config-row">
+                        <span class="config-label">Boczki:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.side_panels }}">
+                            {{ project.configuration.side_panels or 'Brak' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Uchwyty na kubki:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.cup_holders }}">
+                            {{ project.configuration.cup_holders or 'Brak' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Stoliki:</span>
+                        <span class="config-value">{{ 'Tak' if project.configuration.has_table else 'Nie' }}</span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Pulpity:</span>
+                        <span class="config-value">{{ 'Tak' if project.configuration.has_writing_pad else 'Nie' }}</span>
+                    </div>
+                </div>
+                
+                <!-- Kolory -->
+                <div class="config-section">
+                    <h6>Kolory</h6>
+                    <div class="config-row">
+                        <span class="config-label">Kolor elementów metalowych:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.metal_color }}">
+                            {{ project.configuration.metal_color or 'Nie określono' }}
+                        </span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Kolor elementów drewnianych:</span>
+                        <span class="config-value {{ 'empty' if not project.configuration.wood_color }}">
+                            {{ project.configuration.wood_color or 'Nie określono' }}
+                        </span>
+                    </div>
+                    {% if project.configuration.total_height %}
+                    <div class="config-row">
+                        <span class="config-label">Wysokość całkowita:</span>
+                        <span class="config-value">{{ project.configuration.total_height }} cm</span>
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <!-- Numeracja -->
+                {% if project.configuration.has_seat_numbers or project.configuration.has_row_numbers %}
+                <div class="config-section">
+                    <h6>Numeracja</h6>
+                    {% if project.configuration.has_seat_numbers %}
+                    <div class="config-row">
+                        <span class="config-label">Numeracja miejsc:</span>
+                        <span class="config-value">Tak</span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Typ numeracji miejsc:</span>
+                        <span class="config-value">{{ project.configuration.seat_number_type or 'Nie określono' }}</span>
+                    </div>
+                    {% if project.configuration.seat_number_location %}
+                    <div class="config-row">
+                        <span class="config-label">Lokalizacja numeracji miejsc:</span>
+                        <span class="config-value">{{ project.configuration.seat_number_location }}</span>
+                    </div>
+                    {% endif %}
+                    {% endif %}
+                    
+                    {% if project.configuration.has_row_numbers %}
+                    <div class="config-row">
+                        <span class="config-label">Numeracja rzędów:</span>
+                        <span class="config-value">Tak</span>
+                    </div>
+                    <div class="config-row">
+                        <span class="config-label">Typ numeracji rzędów:</span>
+                        <span class="config-value">{{ project.configuration.row_number_type or 'Nie określono' }}</span>
+                    </div>
+                    {% if project.configuration.row_number_location %}
+                    <div class="config-row">
+                        <span class="config-label">Lokalizacja numeracji rzędów:</span>
+                        <span class="config-value">{{ project.configuration.row_number_location }}</span>
+                    </div>
+                    {% endif %}
+                    {% endif %}
+                    
+                    {% if project.configuration.numeration_method %}
+                    <div class="config-row">
+                        <span class="config-label">Metoda numeracji:</span>
+                        <span class="config-value">{{ project.configuration.numeration_method }}</span>
+                    </div>
+                    {% endif %}
+                    {% if project.configuration.numeration_color %}
+                    <div class="config-row">
+                        <span class="config-label">Kolor numeracji:</span>
+                        <span class="config-value">{{ project.configuration.numeration_color }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+                
+                <!-- Spowalniacz -->
+                {% if project.configuration.has_retarder %}
+                <div class="config-section">
+                    <h6>Spowalniacz</h6>
+                    <div class="config-row">
+                        <span class="config-label">Spowalniacz:</span>
+                        <span class="config-value">Tak</span>
+                    </div>
+                    {% if project.configuration.retarder_type %}
+                    <div class="config-row">
+                        <span class="config-label">Typ spowalniacza:</span>
+                        <span class="config-value">{{ project.configuration.retarder_type }}</span>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Dodatkowe uwagi -->
+        {% if project.additional_notes %}
+        <div class="card mb-4">
+            <div class="card-header bg-warning">
+                <h5 class="card-title mb-0">Dodatkowe uwagi</h5>
+            </div>
+            <div class="card-body">
+                <p class="mb-0">{{ project.additional_notes }}</p>
+            </div>
+        </div>
+        {% endif %}
+        
+        <!-- Lista części - ZAKTUALIZOWANA SEKCJA -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Wymagane części</h5>
+            </div>
+            <div class="card-body">
+                {% set all_parts = [] %}
+                
+                <!-- Zbierz części standardowe -->
+                {% for project_part in project.parts %}
+                    {% if project_part.status not in ['submitted', 'rejected'] %}
+                        {% set _ = all_parts.append({'type': 'standard', 'data': project_part}) %}
+                    {% endif %}
+                {% endfor %}
+                
+                <!-- Zbierz części ręczne -->
+                {% for part in project.manual_parts %}
+                    {% if part.status not in ['submitted', 'rejected'] %}
+                        {% set _ = all_parts.append({'type': 'manual', 'data': part}) %}
+                    {% endif %}
+                {% endfor %}
+                
+                {% if all_parts|length > 0 %}
+                <div class="table-responsive">
+                    <table class="table table-bordered">
+                        <thead>
+                            <tr>
+                                <th>Część</th>
+                                <th>Kategoria</th>
+                                <th>Dostawca</th>
+                                <th>Wymagana ilość</th>
+                                <th>Zamówiona ilość</th>
+                                <th>Otrzymana ilość</th>
+                                <th>Status</th>
+                                <th style="width: 200px;">Postęp</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for part_info in all_parts %}
+                            {% set part = part_info.data %}
+                            {% set is_manual = part_info.type == 'manual' %}
+                            
+                            {# Oblicz procenty #}
+                            {% set ordered_qty = part.ordered_quantity|default(0) %}
+                            {% set order_percentage = ((ordered_qty / part.required_quantity * 100)|int) if part.required_quantity > 0 else 0 %}
+                            {% set receive_percentage = ((part.received_quantity / part.required_quantity * 100)|int) if part.required_quantity > 0 else 0 %}
+                            
+                            <tr>
+                                <td>
+                                    {{ part.part_name if is_manual else part.part.name }}
+                                    {% if is_manual %}
+                                    <span class="badge bg-secondary ms-1" style="font-size: 0.7rem;">Ręczna</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ part.category if is_manual else part.part.category.name }}</td>
+                                <td>
+                                    {{ part.supplier_name if is_manual else (part.supplier.name if part.supplier else part.part.supplier.name if not is_manual and part.part.supplier else 'Brak dostawcy') }}
+                                </td>
+                                <td class="text-center">{{ part.required_quantity }}</td>
+                                <td class="text-center">
+                                    <span class="badge bg-warning">{{ ordered_qty }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success">{{ part.received_quantity }}</span>
+                                </td>
+                                <td>
+                                    <span class="part-status part-status-{{ part.status }}"></span>
+                                    {{ part.get_status_display() }}
+                                </td>
+                                <td>
+                                    <div class="dual-progress">
+                                        <div class="progress-bar-ordered" 
+                                             style="width: {{ order_percentage }}%"
+                                             title="Zamówiono: {{ order_percentage }}%">
+                                        </div>
+                                        <div class="progress-bar-received" 
+                                             style="width: {{ receive_percentage }}%"
+                                             title="Otrzymano: {{ receive_percentage }}%">
+                                        </div>
+                                    </div>
+                                    <div class="progress-legend">
+                                        <div class="legend-item">
+                                            <div class="legend-color ordered"></div>
+                                            <span>{{ order_percentage }}%</span>
+                                        </div>
+                                        <div class="legend-item">
+                                            <div class="legend-color received"></div>
+                                            <span>{{ receive_percentage }}%</span>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i> Brak części przypisanych do tego projektu.
+                    {% if current_user.is_administrator() %}
+                    <a href="{{ url_for('production.card', project_id=project.id) }}" class="alert-link">Dodaj części</a>
+                    {% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </div>
+        <!-- Ekipy montażowe -->
+<div class="card mb-4">
+    <div class="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-users-cog me-2"></i>Ekipy montażowe
+        </h5>
+        {% if current_user.is_administrator() or current_user.role.can_manage_production %}
+        <a href="{{ url_for('teams.assign_to_project', project_id=project.id) }}" class="btn btn-sm btn-light">
+            <i class="fas fa-plus me-1"></i> Przypisz ekipę
+        </a>
+        {% endif %}
+    </div>
+    <div class="card-body">
+        {% set active_assignments = [] %}
+        {% for assignment in project.assembly_assignments %}
+            {% if assignment.status != 'cancelled' %}
+                {% set _ = active_assignments.append(assignment) %}
+            {% endif %}
+        {% endfor %}
+        
+        {% if active_assignments %}
+        <div class="table-responsive">
+            <table class="table table-sm">
+                <thead>
+                    <tr>
+                        <th>Ekipa</th>
+                        <th>Okres</th>
+                        <th>Lokalizacja</th>
+                        <th>Kontakt</th>
+                        <th>Status</th>
+                        <th>Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for assignment in active_assignments %}
+                    <tr>
+                        <td>
+                            <strong>{{ assignment.team.name }}</strong>
+                            {% if assignment.team.leader_name %}
+                            <br><small class="text-muted">Kierownik: {{ assignment.team.leader_name }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <i class="fas fa-calendar-alt text-muted me-1"></i>
+                            {{ assignment.start_date.strftime('%d.%m.%Y') }} - {{ assignment.end_date.strftime('%d.%m.%Y') }}
+                            <br>
+                            <small class="text-muted">
+                                {% set days = (assignment.end_date - assignment.start_date).days + 1 %}
+                                ({{ days }} {{ 'dzień' if days == 1 else 'dni' }})
+                            </small>
+                        </td>
+                        <td>
+                            {% if assignment.location %}
+                                <i class="fas fa-map-marker-alt text-muted me-1"></i>
+                                {{ assignment.location }}
+                                {% if assignment.travel_distance_km %}
+                                <br><small class="text-muted">Odległość: {{ assignment.travel_distance_km }} km</small>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if assignment.contact_person %}
+                                <i class="fas fa-user text-muted me-1"></i>
+                                {{ assignment.contact_person }}
+                                {% if assignment.contact_phone %}
+                                <br><small><i class="fas fa-phone text-muted me-1"></i>{{ assignment.contact_phone }}</small>
+                                {% endif %}
+                            {% else %}
+                                <span class="text-muted">-</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if assignment.status == 'planned' %}
+                                <span class="badge bg-info">Zaplanowane</span>
+                            {% elif assignment.status == 'confirmed' %}
+                                <span class="badge bg-primary">Potwierdzone</span>
+                            {% elif assignment.status == 'in_progress' %}
+                                <span class="badge bg-warning">W trakcie</span>
+                            {% elif assignment.status == 'completed' %}
+                                <span class="badge bg-success">Zakończone</span>
+                            {% else %}
+                                <span class="badge bg-secondary">{{ assignment.status }}</span>
+                            {% endif %}
+                            
+                            {% if assignment.accommodation_required %}
+                            <br><span class="badge bg-secondary mt-1">
+                                <i class="fas fa-bed me-1"></i>Nocleg
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if assignment.status in ['planned', 'confirmed'] and (current_user.is_administrator() or current_user.role.can_manage_production) %}
+                            <form method="POST" action="{{ url_for('teams.cancel_assignment', assignment_id=assignment.id) }}"
+                                  style="display: inline;">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger"
+                                        onclick="return confirm('Czy na pewno chcesz anulować to przypisanie?')"
+                                        title="Anuluj przypisanie">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </form>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+      
+{% endif %}      
+        <!-- Zgłoszenia -->
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="fas fa-ticket-alt me-2"></i>Ostatnie zgłoszenia
+                    {% if project.has_unread_tickets() %}
+                        <span class="badge bg-danger ms-2">{{ project.get_unread_tickets_count() }} nowych</span>
+                    {% endif %}
+                </h5>
+                <a href="{{ url_for('project.tickets', id=project.id) }}" class="btn btn-sm btn-primary">
+                    <i class="fas fa-list me-1"></i> Zobacz wszystkie
+                </a>
+            </div>
+            <div class="card-body">
+                {% if recent_tickets %}
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead>
+                            <tr>
+                                <th>Tytuł</th>
+                                <th>Status</th>
+                                <th>Utworzono</th>
+                                <th>Przez</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ticket in recent_tickets %}
+                            <tr class="{% if not ticket.is_read %}table-warning{% endif %}">
+                                <td>
+                                    <a href="{{ url_for('project.tickets', id=project.id) }}#ticket{{ ticket.id }}">
+                                        {{ ticket.title }}
+                                        {% if not ticket.is_read %}
+                                            <span class="badge bg-danger ms-1">Nowe</span>
+                                        {% endif %}
+                                    </a>
+                                </td>
+                                <td>
+                                    <span class="badge bg-{{ 'danger' if ticket.status == 'open' else 'warning' if ticket.status == 'in_progress' else 'success' }}">
+                                        {{ ticket.get_status_display() }}
+                                    </span>
+                                </td>
+                                <td>{{ ticket.created_at.strftime('%d.%m.%Y %H:%M') }}</td>
+                                <td>{{ ticket.ticket_creator.username }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info mb-0">
+                    <i class="fas fa-info-circle me-2"></i> Brak zgłoszeń dla tego projektu.
+                    <a href="{{ url_for('project.tickets', id=project.id) }}" class="alert-link">Utwórz pierwsze zgłoszenie</a>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

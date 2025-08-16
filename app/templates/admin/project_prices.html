@@ -1,0 +1,327 @@
+{% extends "layout.html" %}
+
+{% block title %}Ceny części - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.project-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 0.5rem;
+    margin-bottom: 2rem;
+}
+
+.price-input {
+    width: 120px;
+}
+
+.price-table th {
+    background: #f8f9fa;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.875rem;
+    letter-spacing: 0.05em;
+}
+
+.total-row {
+    background: #e9ecef;
+    font-weight: 700;
+    font-size: 1.2rem;
+}
+
+.has-price {
+    background-color: #d4edda;
+}
+
+.no-price {
+    background-color: #f8d7da;
+}
+
+.price-saved {
+    color: #28a745;
+    font-size: 0.875rem;
+    display: none;
+}
+
+.quick-actions {
+    position: sticky;
+    top: 0;
+    background: white;
+    z-index: 100;
+    padding: 1rem 0;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.part-info {
+    cursor: help;
+}
+
+.price-notes {
+    width: 200px;
+    font-size: 0.875rem;
+}
+
+.admin-only-notice {
+    background: #fff3cd;
+    border: 1px solid #ffeaa7;
+    padding: 1rem;
+    border-radius: 0.375rem;
+    margin-bottom: 1rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="project-header">
+    <h1 class="h2 mb-3">Zarządzanie cenami części</h1>
+    <p class="mb-0">Projekt: <strong>{{ project.name }}</strong></p>
+    <small>Model: {{ project.chair_model.name }} | Ilość: {{ project.quantity }} szt.</small>
+</div>
+
+<div class="admin-only-notice">
+    <i class="fas fa-lock me-2"></i>
+    <strong>Uwaga:</strong> Ceny części są widoczne i edytowalne tylko dla administratorów. 
+    Każdy projekt może mieć własne, indywidualne ceny części.
+</div>
+
+<div class="quick-actions">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            <h5 class="mb-0">Łączny koszt projektu: 
+                <span id="totalCost" class="text-primary">{{ "{:,.2f}".format(total_cost) }} PLN</span>
+            </h5>
+            <small class="text-muted">Koszt na fotel: 
+                <span id="costPerChair">{{ "{:,.2f}".format(total_cost / project.quantity if project.quantity > 0 else 0) }} PLN</span>
+            </small>
+        </div>
+        <div>
+            <button type="submit" form="pricesForm" class="btn btn-primary">
+                <i class="fas fa-save me-1"></i> Zapisz wszystkie ceny
+            </button>
+            <a href="{{ url_for('admin.project_costs_analysis', project_id=project.id) }}" class="btn btn-info">
+                <i class="fas fa-chart-pie me-1"></i> Analiza kosztów
+            </a>
+            <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Powrót do projektu
+            </a>
+        </div>
+    </div>
+</div>
+
+<form id="pricesForm" method="POST">
+    <div class="card">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover price-table mb-0">
+                    <thead>
+                        <tr>
+                            <th style="width: 80px;">Kod</th>
+                            <th>Nazwa części</th>
+                            <th>Kategoria</th>
+                            <th>Dostawca</th>
+                            <th style="width: 100px;">Ilość</th>
+                            <th style="width: 150px;">Cena jedn. (PLN)</th>
+                            <th style="width: 150px;">Wartość (PLN)</th>
+                            <th style="width: 200px;">Uwagi</th>
+                            <th style="width: 50px;">Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project_part, part, price in project_parts %}
+                        <tr class="{% if price %}has-price{% else %}no-price{% endif %}" data-part-id="{{ part.id }}">
+                            <td>{{ part.code }}</td>
+                            <td>
+                                <span class="part-info" title="{{ part.description or 'Brak opisu' }}">
+                                    {{ part.name }}
+                                </span>
+                            </td>
+                            <td>{{ part.category.name }}</td>
+                            <td>{{ part.supplier.name }}</td>
+                            <td class="text-center">{{ project_part.required_quantity }}</td>
+                            <td>
+                                <input type="number" 
+                                       class="form-control price-input" 
+                                       name="price_{{ part.id }}"
+                                       id="price_{{ part.id }}"
+                                       value="{{ price.price if price else '' }}"
+                                       step="0.01"
+                                       min="0"
+                                       data-quantity="{{ project_part.required_quantity }}"
+                                       onchange="updateRowTotal({{ part.id }})">
+                                <span class="price-saved" id="saved_{{ part.id }}">
+                                    <i class="fas fa-check"></i> Zapisano
+                                </span>
+                            </td>
+                            <td class="text-end">
+                                <span id="total_{{ part.id }}" class="fw-bold">
+                                    {{ "{:,.2f}".format(price.price * project_part.required_quantity if price else 0) }}
+                                </span>
+                            </td>
+                            <td>
+                                <input type="text" 
+                                       class="form-control price-notes" 
+                                       name="notes_{{ part.id }}"
+                                       value="{{ price.notes if price else '' }}"
+                                       placeholder="Opcjonalne uwagi">
+                            </td>
+                            <td>
+                                <button type="button" 
+                                        class="btn btn-sm btn-success"
+                                        onclick="saveIndividualPrice({{ part.id }})"
+                                        title="Zapisz cenę tej części">
+                                    <i class="fas fa-save"></i>
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr class="total-row">
+                            <td colspan="6" class="text-end">SUMA CAŁKOWITA:</td>
+                            <td colspan="3" class="text-end">
+                                <span id="grandTotal">{{ "{:,.2f}".format(total_cost) }}</span> PLN
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- Szybkie akcje -->
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Szybkie akcje</h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-3">
+                <button class="btn btn-warning w-100" onclick="applyPercentageChange()">
+                    <i class="fas fa-percent me-1"></i> Zastosuj % zmianę
+                </button>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-info w-100" onclick="copyPricesFromProject()">
+                    <i class="fas fa-copy me-1"></i> Kopiuj ceny z projektu
+                </button>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-success w-100" onclick="fillMissingPrices()">
+                    <i class="fas fa-magic me-1"></i> Uzupełnij brakujące
+                </button>
+            </div>
+            <div class="col-md-3">
+                <button class="btn btn-danger w-100" onclick="clearAllPrices()">
+                    <i class="fas fa-eraser me-1"></i> Wyczyść ceny
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function updateRowTotal(partId) {
+    const priceInput = document.getElementById(`price_${partId}`);
+    const quantity = parseFloat(priceInput.dataset.quantity);
+    const price = parseFloat(priceInput.value) || 0;
+    const total = price * quantity;
+    
+    document.getElementById(`total_${partId}`).textContent = total.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    
+    updateGrandTotal();
+}
+
+function updateGrandTotal() {
+    let grandTotal = 0;
+    document.querySelectorAll('.price-input').forEach(input => {
+        const price = parseFloat(input.value) || 0;
+        const quantity = parseFloat(input.dataset.quantity);
+        grandTotal += price * quantity;
+    });
+    
+    document.getElementById('grandTotal').textContent = grandTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    document.getElementById('totalCost').textContent = grandTotal.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " PLN";
+    
+    const costPerChair = grandTotal / {{ project.quantity }};
+    document.getElementById('costPerChair').textContent = costPerChair.toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",") + " PLN";
+}
+
+function saveIndividualPrice(partId) {
+    const price = document.getElementById(`price_${partId}`).value;
+    const notes = document.querySelector(`input[name="notes_${partId}"]`).value;
+    
+    fetch(`/admin/project/{{ project.id }}/part/${partId}/price`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+            price: parseFloat(price) || 0,
+            notes: notes
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            const savedSpan = document.getElementById(`saved_${partId}`);
+            savedSpan.style.display = 'inline';
+            setTimeout(() => {
+                savedSpan.style.display = 'none';
+            }, 2000);
+            
+            // Update row class
+            const row = document.querySelector(`tr[data-part-id="${partId}"]`);
+            row.classList.remove('no-price');
+            row.classList.add('has-price');
+        }
+    });
+}
+
+function applyPercentageChange() {
+    const percentage = prompt('Podaj procent zmiany (np. 10 dla +10%, -5 dla -5%):');
+    if (percentage && !isNaN(percentage)) {
+        const factor = 1 + (parseFloat(percentage) / 100);
+        document.querySelectorAll('.price-input').forEach(input => {
+            if (input.value) {
+                input.value = (parseFloat(input.value) * factor).toFixed(2);
+                updateRowTotal(input.id.replace('price_', ''));
+            }
+        });
+    }
+}
+
+function copyPricesFromProject() {
+    // Implementacja kopiowania cen z innego projektu
+    alert('Funkcja kopiowania cen z innego projektu będzie dostępna wkrótce');
+}
+
+function fillMissingPrices() {
+    // Implementacja automatycznego uzupełniania brakujących cen
+    alert('Funkcja automatycznego uzupełniania cen będzie dostępna wkrótce');
+}
+
+function clearAllPrices() {
+    if (confirm('Czy na pewno chcesz wyczyścić wszystkie ceny?')) {
+        document.querySelectorAll('.price-input').forEach(input => {
+            input.value = '';
+            updateRowTotal(input.id.replace('price_', ''));
+        });
+    }
+}
+
+// Auto-save on input change
+document.querySelectorAll('.price-input').forEach(input => {
+    let timeout;
+    input.addEventListener('input', function() {
+        clearTimeout(timeout);
+        timeout = setTimeout(() => {
+            saveIndividualPrice(this.id.replace('price_', ''));
+        }, 1000);
+    });
+});
+</script>
+{% endblock %}

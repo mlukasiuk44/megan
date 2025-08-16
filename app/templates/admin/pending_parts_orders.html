@@ -1,0 +1,394 @@
+{% extends "layout.html" %}
+
+{% block title %}Zamówienia części do zatwierdzenia{% endblock %}
+
+{% block styles %}
+<style>
+.order-card {
+    margin-bottom: 25px;
+    border: 2px solid #dee2e6;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.order-header {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    padding: 15px 20px;
+}
+
+.order-header h5 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.order-meta {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 0.9rem;
+    opacity: 0.9;
+}
+
+.supplier-section {
+    background: #f8f9fa;
+    padding: 15px;
+    margin: 15px;
+    border-radius: 8px;
+    border-left: 4px solid #007bff;
+}
+
+.supplier-name {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #2c3e50;
+    margin-bottom: 15px;
+    display: flex;
+    align-items: center;
+}
+
+.supplier-name i {
+    margin-right: 10px;
+    color: #007bff;
+}
+
+.parts-table {
+    width: 100%;
+    margin-top: 10px;
+}
+
+.parts-table th {
+    background: white;
+    font-weight: 600;
+    color: #495057;
+    padding: 10px;
+    border-bottom: 2px solid #dee2e6;
+}
+
+.parts-table td {
+    padding: 10px;
+    border-bottom: 1px solid #e9ecef;
+}
+
+.part-badge {
+    font-size: 0.75rem;
+    padding: 3px 8px;
+    border-radius: 4px;
+}
+
+.badge-standard {
+    background: #e3f2fd;
+    color: #1976d2;
+}
+
+.badge-manual {
+    background: #f3e5f5;
+    color: #7b1fa2;
+}
+
+.order-notes {
+    background: #fff3cd;
+    border: 1px solid #ffc107;
+    border-radius: 6px;
+    padding: 12px;
+    margin: 15px;
+}
+
+.order-notes strong {
+    color: #856404;
+}
+
+.order-actions {
+    padding: 20px;
+    background: #f8f9fa;
+    border-top: 2px solid #dee2e6;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+.summary-box {
+    background: white;
+    padding: 15px;
+    margin: 15px;
+    border-radius: 8px;
+    border: 1px solid #dee2e6;
+}
+
+.summary-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.summary-row:last-child {
+    border-bottom: none;
+    font-weight: 600;
+    font-size: 1.1rem;
+    color: #007bff;
+    padding-top: 12px;
+}
+
+.no-orders {
+    text-align: center;
+    padding: 60px 20px;
+    background: white;
+    border-radius: 10px;
+    border: 2px dashed #dee2e6;
+}
+
+.no-orders i {
+    font-size: 4rem;
+    color: #dee2e6;
+    margin-bottom: 20px;
+}
+
+.no-orders h4 {
+    color: #6c757d;
+    margin-bottom: 10px;
+}
+
+.alert-info-custom {
+    background: #e7f3ff;
+    border: 1px solid #b8daff;
+    color: #004085;
+    padding: 15px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">
+            <i class="fas fa-clipboard-check me-2"></i>
+            Zamówienia części do zatwierdzenia
+        </h1>
+        <div>
+            <span class="badge bg-warning text-dark me-2">
+                {{ pending_orders|length }} oczekujących
+            </span>
+            <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-primary">
+                <i class="fas fa-arrow-left me-1"></i> Panel administratora
+            </a>
+        </div>
+    </div>
+
+    {% if pending_orders %}
+        <div class="alert-info-custom">
+            <i class="fas fa-info-circle me-2"></i>
+            <strong>Informacja:</strong> Po zatwierdzeniu zamówienia, części zostaną automatycznie oznaczone jako "zamówione" w projekcie.
+        </div>
+
+        {% for order in pending_orders %}
+        <div class="order-card">
+            <div class="order-header">
+                <h5>
+                    <i class="fas fa-shopping-cart me-2"></i>
+                    Zamówienie #{{ order.id }} - {{ order.project.name }}
+                </h5>
+                <div class="order-meta">
+                    <span>
+                        <i class="fas fa-user me-1"></i> 
+                        Utworzył: {{ order.creator.username }}
+                    </span>
+                    <span>
+                        <i class="fas fa-building me-1"></i>
+                        Klient: {{ order.project.client_name }}
+                    </span>
+                    <span>
+                        <i class="fas fa-calendar me-1"></i>
+                        Data: {{ order.created_at.strftime('%d.%m.%Y %H:%M') }}
+                    </span>
+                </div>
+            </div>
+
+            <div class="supplier-section">
+                <div class="supplier-name">
+                    <i class="fas fa-truck"></i>
+                    Dostawca: {{ order.supplier_name }}
+                </div>
+                
+                <table class="parts-table">
+                    <thead>
+                        <tr>
+                            <th>Nazwa części</th>
+                            <th>Typ</th>
+                            <th>Kategoria</th>
+                            <th class="text-center">Ilość</th>
+                            <th class="text-end">Cena jedn.</th>
+                            <th class="text-end">Wartość</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in order.items %}
+                        <tr>
+                            <td>
+                                <strong>{{ item.part_name }}</strong>
+                            </td>
+                            <td>
+                                {% if item.part_type == 'standard' %}
+                                    <span class="badge badge-standard">Standardowa</span>
+                                {% else %}
+                                    <span class="badge badge-manual">Ręczna</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if item.part_type == 'standard' %}
+                                    {% set part = item.get_standard_part() %}
+                                    {{ part.part.category.name if part and part.part.category else 'Bez kategorii' }}
+                                {% else %}
+                                    {% set part = item.get_manual_part() %}
+                                    {{ part.category if part else 'Bez kategorii' }}
+                                {% endif %}
+                            </td>
+                            <td class="text-center">
+                                <strong>{{ item.quantity_ordered }}</strong> szt.
+                            </td>
+                            <td class="text-end">
+                                {% if item.unit_price %}
+                                    {{ "%.2f"|format(item.unit_price) }} PLN
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                            <td class="text-end">
+                                {% if item.total_price %}
+                                    <strong>{{ "%.2f"|format(item.total_price) }} PLN</strong>
+                                {% else %}
+                                    -
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            {% if order.notes %}
+            <div class="order-notes">
+                <strong>Uwagi do zamówienia:</strong><br>
+                {{ order.notes|replace('\n', '<br>')|safe }}
+            </div>
+            {% endif %}
+
+            <div class="summary-box">
+                <div class="summary-row">
+                    <span>Liczba pozycji:</span>
+                    <span>{{ order.items|length }}</span>
+                </div>
+                <div class="summary-row">
+                    <span>Łączna ilość:</span>
+                    <span>{{ order.items|sum(attribute='quantity_ordered') }} szt.</span>
+                </div>
+                {% if order.total_value %}
+                <div class="summary-row">
+                    <span>Wartość całkowita:</span>
+                    <span>{{ "%.2f"|format(order.total_value) }} PLN</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <div class="order-actions">
+                <button class="btn btn-success" data-bs-toggle="modal" 
+                        data-bs-target="#approveModal{{ order.id }}">
+                    <i class="fas fa-check me-2"></i>Zatwierdź zamówienie
+                </button>
+                <button class="btn btn-danger" data-bs-toggle="modal" 
+                        data-bs-target="#rejectModal{{ order.id }}">
+                    <i class="fas fa-times me-2"></i>Odrzuć
+                </button>
+            </div>
+        </div>
+
+        <!-- Modal zatwierdzania -->
+        <div class="modal fade" id="approveModal{{ order.id }}" tabindex="-1">
+            <div class="modal-dialog modal-lg">
+                <div class="modal-content">
+                    <div class="modal-header bg-success text-white">
+                        <h5 class="modal-title">
+                            <i class="fas fa-check-circle me-2"></i>
+                            Zatwierdź zamówienie #{{ order.id }}
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form method="POST" action="{{ url_for('admin.approve_parts_order', order_id=order.id) }}">
+                        <div class="modal-body">
+                            <div class="alert alert-success">
+                                <strong>Po zatwierdzeniu:</strong>
+                                <ul class="mb-0 mt-2">
+                                    <li>{{ order.items|length }} części zostanie oznaczonych jako "zamówione"</li>
+                                    <li>Status części w projekcie zostanie zaktualizowany</li>
+                                    <li>Zamawiający otrzyma powiadomienie</li>
+                                    <li>Możesz przystąpić do wysłania zamówienia do dostawcy</li>
+                                </ul>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label>Dodatkowe uwagi administratora (opcjonalne):</label>
+                                <textarea name="admin_notes" class="form-control" rows="3" 
+                                          placeholder="Np. termin dostawy, uwagi do realizacji..."></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                Anuluj
+                            </button>
+                            <button type="submit" class="btn btn-success">
+                                <i class="fas fa-check me-2"></i>Zatwierdź i kontynuuj
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal odrzucania -->
+        <div class="modal fade" id="rejectModal{{ order.id }}" tabindex="-1">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header bg-danger text-white">
+                        <h5 class="modal-title">
+                            <i class="fas fa-times-circle me-2"></i>
+                            Odrzuć zamówienie #{{ order.id }}
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                    </div>
+                    <form method="POST" action="{{ url_for('admin.reject_parts_order', order_id=order.id) }}">
+                        <div class="modal-body">
+                            <div class="alert alert-warning">
+                                <strong>Uwaga!</strong> Odrzucenie zamówienia spowoduje konieczność ponownego złożenia zamówienia przez użytkownika.
+                            </div>
+                            
+                            <div class="form-group">
+                                <label>Powód odrzucenia <span class="text-danger">*</span></label>
+                                <textarea name="rejection_reason" class="form-control" rows="4" required
+                                          placeholder="Podaj szczegółowy powód odrzucenia..."></textarea>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                                Anuluj
+                            </button>
+                            <button type="submit" class="btn btn-danger">
+                                <i class="fas fa-times me-2"></i>Odrzuć zamówienie
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+    {% else %}
+        <div class="no-orders">
+            <i class="fas fa-inbox"></i>
+            <h4>Brak zamówień do zatwierdzenia</h4>
+            <p class="text-muted">Wszystkie zamówienia zostały już przetworzone.</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

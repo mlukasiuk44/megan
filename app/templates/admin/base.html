@@ -1,0 +1,150 @@
+{% extends "admin/base.html" %}
+
+{% block title %}Oczekujące części ręczne{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Części ręczne oczekujące na zatwierdzenie</h1>
+    <a href="{{ url_for('admin.dashboard') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do panelu
+    </a>
+</div>
+
+{% if parts %}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle me-2"></i>
+    <strong>{{ parts|length }}</strong> części oczekuje na zatwierdzenie.
+</div>
+
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Projekt</th>
+                        <th>Nazwa części</th>
+                        <th>Element</th>
+                        <th>Kategoria</th>
+                        <th>Dostawca</th>
+                        <th class="text-center">Ilość</th>
+                        <th class="text-center">Cena jedn.</th>
+                        <th>Dodane przez</th>
+                        <th>Data</th>
+                        <th class="text-center">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for part in parts %}
+                    <tr>
+                        <td>
+                            <a href="{{ url_for('project.details', id=part.project_id) }}">
+                                {{ part.project.name }}
+                            </a>
+                        </td>
+                        <td>
+                            <strong>{{ part.part_name }}</strong>
+                            {% if part.notes %}
+                            <br><small class="text-muted">{{ part.notes|truncate(50) }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <span class="badge bg-info">{{ part.get_element_display() }}</span>
+                        </td>
+                        <td>{{ part.category or '-' }}</td>
+                        <td>{{ part.supplier_name or '-' }}</td>
+                        <td class="text-center">{{ part.required_quantity }}</td>
+                        <td class="text-center">
+                            {% if part.unit_price %}
+                                {{ "%.2f"|format(part.unit_price) }} PLN
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if part.creator %}
+                                {{ part.creator.username }}
+                            {% else %}
+                                <span class="text-muted">Nieznany</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small>{{ part.created_at.strftime('%d.%m.%Y %H:%M') if part.created_at else '-' }}</small>
+                        </td>
+                        <td class="text-center">
+                            <div class="btn-group btn-group-sm">
+                                <button type="button" class="btn btn-success" 
+                                        onclick="approvePart({{ part.id }})">
+                                    <i class="fas fa-check"></i> Zatwierdź
+                                </button>
+                                <button type="button" class="btn btn-danger" 
+                                        data-bs-toggle="modal" 
+                                        data-bs-target="#rejectModal{{ part.id }}">
+                                    <i class="fas fa-times"></i> Odrzuć
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modale odrzucania -->
+{% for part in parts %}
+<div class="modal fade" id="rejectModal{{ part.id }}" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Odrzuć część</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.reject_manual_part', part_id=part.id) }}">
+                {{ csrf_token() }}
+                <div class="modal-body">
+                    <p>Czy na pewno chcesz odrzucić część <strong>{{ part.part_name }}</strong>?</p>
+                    <div class="mb-3">
+                        <label class="form-label">Powód odrzucenia:</label>
+                        <textarea name="reason" class="form-control" rows="3" required></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-danger">Odrzuć</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endfor %}
+
+{% else %}
+<div class="alert alert-success">
+    <i class="fas fa-check-circle me-2"></i>
+    Brak części oczekujących na zatwierdzenie.
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+function approvePart(partId) {
+    if (confirm('Czy na pewno chcesz zatwierdzić tę część?')) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/admin/approve-manual-part/${partId}`;
+        
+        const csrfToken = document.createElement('input');
+        csrfToken.type = 'hidden';
+        csrfToken.name = 'csrf_token';
+        csrfToken.value = '{{ csrf_token() }}';
+        
+        form.appendChild(csrfToken);
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+</script>
+{% endblock %}

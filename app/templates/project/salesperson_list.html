@@ -1,0 +1,348 @@
+<!-- templates/project/salesperson_list.html -->
+{% extends "layout.html" %}
+
+{% block title %}{{ 'Archiwum zamówień' if show_archived else 'Moje zamówienia' }}{% endblock %}
+
+{% block styles %}
+<style>
+/* Style dla kart zamówień */
+.order-card {
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    transition: box-shadow 0.3s ease;
+    background: white;
+}
+
+.order-card:hover {
+    box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+}
+
+.order-header {
+    background-color: #f8f9fa;
+    padding: 1rem;
+    border-bottom: 1px solid #dee2e6;
+    border-radius: 8px 8px 0 0;
+}
+
+.order-body {
+    padding: 1.5rem;
+}
+
+/* Style dla statusów */
+.status-submitted {
+    background-color: #ffc107;
+    color: #000;
+}
+
+.status-approved {
+    background-color: #28a745;
+    color: #fff;
+}
+
+.status-rejected {
+    background-color: #dc3545;
+    color: #fff;
+}
+
+.status-in_progress {
+    background-color: #17a2b8;
+    color: #fff;
+}
+
+.status-completed {
+    background-color: #6c757d;
+    color: #fff;
+}
+
+/* Style dla priorytetów */
+.priority-badge {
+    font-size: 0.875rem;
+}
+
+.priority-very-urgent {
+    background-color: #dc3545;
+    color: white;
+}
+
+.priority-urgent {
+    background-color: #fd7e14;
+    color: white;
+}
+
+.priority-normal {
+    background-color: #28a745;
+    color: white;
+}
+
+/* Informacje o kliencie */
+.client-info {
+    background-color: #f8f9fa;
+    padding: 0.75rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+}
+
+.client-info h6 {
+    margin-bottom: 0.25rem;
+    color: #495057;
+}
+
+/* Szczegóły zamówienia */
+.order-details {
+    border-left: 3px solid #007bff;
+    padding-left: 1rem;
+    margin-bottom: 1rem;
+}
+
+.order-details dt {
+    font-weight: 600;
+    color: #495057;
+}
+
+.order-details dd {
+    margin-bottom: 0.5rem;
+    color: #212529;
+}
+
+/* Deadline warning */
+.deadline-warning {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.deadline-soon {
+    color: #fd7e14;
+    font-weight: 500;
+}
+
+/* Akcje */
+.order-actions {
+    padding-top: 1rem;
+    border-top: 1px solid #dee2e6;
+}
+
+/* Ikony */
+.feature-icon {
+    width: 20px;
+    text-align: center;
+    color: #6c757d;
+}
+
+.feature-active {
+    color: #28a745;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">{{ 'Archiwum zamówień' if show_archived else 'Moje zamówienia' }}</h1>
+        <div>
+            {% if not show_archived %}
+            <a href="{{ url_for('project.new') }}" class="btn btn-primary">
+                <i class="fas fa-plus me-1"></i> Nowe Zamówienie
+            </a>
+            {% endif %}
+            <a href="{{ url_for('project.list', archived='true' if not show_archived else 'false') }}" 
+               class="btn btn-outline-secondary">
+                <i class="fas fa-archive me-1"></i> 
+                {{ 'Pokaż archiwum' if not show_archived else 'Pokaż aktywne' }}
+            </a>
+        </div>
+    </div>
+
+    <!-- Opcje sortowania -->
+    <div class="card mb-3">
+        <div class="card-body py-2">
+            <div class="d-flex align-items-center">
+                <span class="me-3">Sortuj według:</span>
+                <div class="btn-group btn-group-sm" role="group">
+                    <a href="{{ url_for('project.list', archived=show_archived, sort='created', order='desc' if sort_by != 'created' or order == 'asc' else 'asc') }}" 
+                       class="btn btn-outline-secondary {{ 'active' if sort_by == 'created' else '' }}">
+                        Data utworzenia
+                        {% if sort_by == 'created' %}
+                            <i class="fas fa-sort-{{ 'up' if order == 'asc' else 'down' }} ms-1"></i>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('project.list', archived=show_archived, sort='deadline', order='asc' if sort_by != 'deadline' or order == 'desc' else 'desc') }}" 
+                       class="btn btn-outline-secondary {{ 'active' if sort_by == 'deadline' else '' }}">
+                        Termin realizacji
+                        {% if sort_by == 'deadline' %}
+                            <i class="fas fa-sort-{{ 'up' if order == 'asc' else 'down' }} ms-1"></i>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('project.list', archived=show_archived, sort='priority', order='desc' if sort_by != 'priority' or order == 'asc' else 'asc') }}" 
+                       class="btn btn-outline-secondary {{ 'active' if sort_by == 'priority' else '' }}">
+                        Priorytet
+                        {% if sort_by == 'priority' %}
+                            <i class="fas fa-sort-{{ 'up' if order == 'asc' else 'down' }} ms-1"></i>
+                        {% endif %}
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if projects %}
+    <div class="row g-4">
+        {% for project in projects %}
+        <div class="col-md-6 col-lg-4">
+            <div class="order-card h-100">
+                <div class="order-header">
+                    <div class="d-flex justify-content-between align-items-start">
+                        <div>
+                            <h5 class="mb-1">{{ project.name }}</h5>
+                            <span class="badge status-{{ project.status }}">{{ project.get_status_display() }}</span>
+                            <span class="badge priority-{{ project.priority }} ms-1">
+                                <i class="fas fa-flag me-1"></i>{{ project.get_priority_display() }}
+                            </span>
+                        </div>
+                        <small class="text-muted">
+                            #{{ project.id }}
+                        </small>
+                    </div>
+                </div>
+                
+                <div class="order-body">
+                    <!-- Informacje o kliencie -->
+                    <div class="client-info">
+                        <h6><i class="fas fa-building me-1"></i> {{ project.client_name or 'Brak nazwy klienta' }}</h6>
+                    </div>
+                    
+                    <!-- Szczegóły zamówienia -->
+                    <div class="order-details">
+                        <dl class="mb-0">
+                            <dt><i class="fas fa-chair me-1"></i> Model fotela:</dt>
+                            <dd>{{ project.chair_model.name if project.chair_model else 'Nie przypisano' }}</dd>
+                            
+                            <dt><i class="fas fa-cubes me-1"></i> Ilość:</dt>
+                            <dd>{{ project.get_quantity_summary() }}</dd>
+                            
+                            <dt><i class="fas fa-calendar-alt me-1"></i> Termin realizacji:</dt>
+                            <dd>
+                                {% set days_left = project.days_until_deadline() %}
+                                <span class="{% if days_left is not none and days_left < 7 %}deadline-warning{% elif days_left is not none and days_left < 14 %}deadline-soon{% endif %}">
+                                    {{ project.deadline.strftime('%d.%m.%Y') }}
+                                    {% if days_left is not none %}
+                                        {% if days_left < 0 %}
+                                            <span class="badge bg-danger ms-1">{{ -days_left }} dni po terminie</span>
+                                        {% elif days_left == 0 %}
+                                            <span class="badge bg-danger ms-1">Dziś!</span>
+                                        {% elif days_left == 1 %}
+                                            <span class="badge bg-warning ms-1">Jutro</span>
+                                        {% else %}
+                                            <span class="badge bg-info ms-1">za {{ days_left }} dni</span>
+                                        {% endif %}
+                                    {% endif %}
+                                </span>
+                            </dd>
+                        </dl>
+                    </div>
+                    
+                    <!-- Cechy specjalne -->
+                    <div class="d-flex justify-content-around text-center mb-3">
+                        <div>
+                            <i class="fas fa-tools feature-icon {% if project.mounting_to_floor %}feature-active{% endif %}"></i>
+                            <small class="d-block">Montaż</small>
+                        </div>
+                        <div>
+                            <i class="fas fa-sort-numeric-up feature-icon {% if project.configuration and project.configuration.has_seat_numbers %}feature-active{% endif %}"></i>
+                            <small class="d-block">Numeracja</small>
+                        </div>
+                        <div>
+                            <i class="fas fa-angle-double-up feature-icon"></i>
+                            <small class="d-block">Pochył {{ project.hall_slope_percentage or 0 }}%</small>
+                        </div>
+                    </div>
+                    
+                    <!-- Akcje -->
+                    <div class="order-actions">
+                        <div class="d-grid gap-2">
+                            {% if project.status in ['submitted', 'rejected'] %}
+                            <a href="{{ url_for('project.edit', id=project.id) }}" class="btn btn-outline-primary">
+                                <i class="fas fa-edit me-1"></i> Edytuj zamówienie
+                            </a>
+                            {% endif %}
+                            
+                            {% if project.status == 'rejected' %}
+                            <div class="alert alert-danger mb-0 mt-2">
+                                <small><i class="fas fa-exclamation-circle me-1"></i> Zamówienie zostało odrzucone. Możesz je edytować i przesłać ponownie.</small>
+                            </div>
+                            {% endif %}
+                            
+                            {% if project.status in ['approved', 'in_progress', 'completed'] %}
+                            <div class="alert alert-success mb-0">
+                                <small>
+                                    <i class="fas fa-check-circle me-1"></i> 
+                                    {% if project.status == 'approved' %}
+                                        Zamówienie zostało zatwierdzone do produkcji.
+                                    {% elif project.status == 'in_progress' %}
+                                        Zamówienie jest w trakcie realizacji.
+                                    {% else %}
+                                        Zamówienie zostało zrealizowane.
+                                    {% endif %}
+                                </small>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card-footer text-muted">
+                    <small>
+                        <i class="fas fa-clock me-1"></i> Utworzono: {{ project.created_at.strftime('%d.%m.%Y %H:%M') }}
+                        {% if show_archived and project.archived_at %}
+                        <br><i class="fas fa-archive me-1"></i> Zarchiwizowano: {{ project.archived_at.strftime('%d.%m.%Y') }}
+                        {% endif %}
+                    </small>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    
+    {% else %}
+    <div class="alert alert-info">
+        <i class="fas fa-info-circle me-2"></i> 
+        {% if show_archived %}
+            Brak zarchiwizowanych zamówień.
+        {% else %}
+            Nie masz jeszcze żadnych zamówień. <a href="{{ url_for('project.new') }}" class="alert-link">Utwórz pierwsze zamówienie</a>.
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<!-- Modal potwierdzenia archiwizacji -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Potwierdź archiwizację</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Czy na pewno chcesz zarchiwizować to zamówienie?</p>
+                <p class="text-muted">Zamówienie zostanie przeniesione do archiwum. Będzie można je przywrócić w każdej chwili.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <form id="archiveForm" method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-primary">Archiwizuj</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function archiveProject(id, name) {
+    document.getElementById('archiveForm').action = `/projects/${id}/archive`;
+    new bootstrap.Modal(document.getElementById('archiveModal')).show();
+}
+</script>
+{% endblock %}

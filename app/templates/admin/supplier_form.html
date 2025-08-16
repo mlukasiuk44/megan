@@ -1,0 +1,214 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ title }}</h1>
+    <a href="{{ url_for('admin.suppliers_list') }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do Listy Dostawców
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Dane Dostawcy</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST">
+            {{ form.hidden_tag() }}
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control") }}
+                    {% for error in form.name.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.email.label(class="form-label") }}
+                    {{ form.email(class="form-control", type="email") }}
+                    {% for error in form.email.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.phone.label(class="form-label") }}
+                    {{ form.phone(class="form-control") }}
+                    {% for error in form.phone.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Format: +XX XXX XXX XXX</div>
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.contact_person.label(class="form-label") }}
+                    {{ form.contact_person(class="form-control") }}
+                    {% for error in form.contact_person.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <!-- NOWE POLE: Uwagi/Komentarze -->
+            <div class="row">
+                <div class="col-12 mb-3">
+                    {{ form.notes.label(class="form-label") }}
+                    <span class="badge bg-info ms-2">Nowe</span>
+                    {{ form.notes(class="form-control", rows=4, placeholder="Dodatkowe informacje o dostawcy, warunki współpracy, uwagi...") }}
+                    {% for error in form.notes.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">
+                        <i class="fas fa-info-circle me-1"></i>
+                        Możesz tutaj zapisać ważne informacje o współpracy z dostawcą, warunki płatności, terminy dostaw, rabaty, kontakty dodatkowe itp.
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Opcjonalnie: Sekcja pokazująca części od tego dostawcy -->
+            {% if supplier and supplier.parts.count() > 0 %}
+            <div class="row">
+                <div class="col-12 mb-3">
+                    <div class="alert alert-info">
+                        <h6 class="alert-heading">
+                            <i class="fas fa-cogs me-2"></i>Części od tego dostawcy ({{ supplier.parts.count() }}):
+                        </h6>
+                        <div class="mt-2">
+                            {% for part in supplier.parts.limit(10) %}
+                                <span class="badge bg-secondary me-1 mb-1">{{ part.name }}</span>
+                            {% endfor %}
+                            {% if supplier.parts.count() > 10 %}
+                                <span class="badge bg-primary">+{{ supplier.parts.count() - 10 }} więcej</span>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+            
+            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                <a href="{{ url_for('admin.suppliers_list') }}" class="btn btn-outline-secondary">
+                    <i class="fas fa-times me-1"></i> Anuluj
+                </a>
+                {{ form.submit(class="btn btn-primary") }}
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Opcjonalnie: Card z historią współpracy -->
+{% if supplier %}
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">
+            <i class="fas fa-history me-2"></i>Historia współpracy
+        </h5>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-4">
+                <div class="text-center">
+                    <h6 class="text-muted">Części z tym dostawcą</h6>
+                    <h3 class="text-primary">
+                        {{ supplier.project_parts.count() }}
+                    </h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center">
+                    <h6 class="text-muted">Części w katalogu</h6>
+                    <h3 class="text-success">{{ supplier.parts.count() }}</h3>
+                </div>
+            </div>
+            <div class="col-md-4">
+                <div class="text-center">
+                    <h6 class="text-muted">Status współpracy</h6>
+                    <h3>
+                        {% if supplier.parts.count() > 0 %}
+                            <span class="badge bg-success">Aktywny</span>
+                        {% else %}
+                            <span class="badge bg-warning">Nieaktywny</span>
+                        {% endif %}
+                    </h3>
+                </div>
+            </div>
+        </div>
+        
+        {% if supplier.notes %}
+        <hr>
+        <div class="alert alert-light">
+            <h6 class="alert-heading">
+                <i class="fas fa-sticky-note me-2"></i>Zapisane uwagi:
+            </h6>
+            <p class="mb-0" style="white-space: pre-wrap;">{{ supplier.notes }}</p>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Auto-resize dla textarea
+    const notesTextarea = document.querySelector('textarea[name="notes"]');
+    if (notesTextarea) {
+        notesTextarea.addEventListener('input', function() {
+            this.style.height = 'auto';
+            this.style.height = (this.scrollHeight) + 'px';
+        });
+        
+        // Inicjalne dostosowanie wysokości jeśli są już dane
+        if (notesTextarea.value) {
+            notesTextarea.style.height = 'auto';
+            notesTextarea.style.height = (notesTextarea.scrollHeight) + 'px';
+        }
+    }
+    
+    // Podświetlenie nowych pól
+    const newBadges = document.querySelectorAll('.badge.bg-info');
+    newBadges.forEach(badge => {
+        setTimeout(() => {
+            badge.classList.add('pulse-animation');
+        }, 500);
+    });
+});
+</script>
+
+<style>
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.1);
+    }
+    100% {
+        transform: scale(1);
+    }
+}
+
+.pulse-animation {
+    animation: pulse 2s infinite;
+}
+
+/* Lepszy wygląd dla textarea */
+textarea.form-control {
+    resize: vertical;
+    min-height: 100px;
+}
+
+/* Card z cieniem przy hover */
+.card:hover {
+    box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+    transition: box-shadow 0.3s ease-in-out;
+}
+</style>
+{% endblock %}

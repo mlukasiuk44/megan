@@ -1,0 +1,425 @@
+<!-- templates/teams/workload_calendar.html -->
+{% extends "layout.html" %}
+
+{% block title %}Obciążenie Zespołów{% endblock %}
+
+{% block styles %}
+<style>
+    .calendar-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .calendar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding: 15px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 8px;
+    }
+    
+    .calendar-nav {
+        display: flex;
+        gap: 10px;
+    }
+    
+    .calendar-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 5px;
+    }
+    
+    .calendar-table th {
+        background: #f8f9fa;
+        padding: 10px;
+        text-align: center;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .calendar-day {
+        border: 1px solid #dee2e6;
+        padding: 5px;
+        min-height: 120px;
+        vertical-align: top;
+        background: white;
+        position: relative;
+        transition: all 0.3s ease;
+    }
+    
+    .calendar-day:hover {
+        background: #f8f9fa;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .calendar-day.today {
+        background: #fff3cd;
+        border: 2px solid #ffc107;
+    }
+    
+    .calendar-day.weekend {
+        background: #f8f9fa;
+    }
+    
+    .day-number {
+        font-weight: bold;
+        margin-bottom: 5px;
+        color: #495057;
+    }
+    
+    .assignment-item {
+        margin: 2px 0;
+        padding: 3px 5px;
+        border-radius: 3px;
+        font-size: 11px;
+        color: white;
+        cursor: pointer;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    
+    .assignment-item:hover {
+        opacity: 0.9;
+        transform: translateX(2px);
+    }
+    
+    .teams-legend {
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .team-legend-item {
+        display: inline-block;
+        margin: 5px 10px;
+        padding: 5px 10px;
+        border-radius: 4px;
+        color: white;
+        font-size: 14px;
+    }
+    
+    .stats-card {
+        background: white;
+        border-radius: 8px;
+        padding: 15px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .stat-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    .stat-item:last-child {
+        border-bottom: none;
+    }
+    
+    .empty-day {
+        color: #6c757d;
+        font-style: italic;
+        font-size: 12px;
+        text-align: center;
+        margin-top: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Obciążenie Zespołów</h1>
+        <div>
+            <a href="{{ url_for('teams.manage_teams') }}" class="btn btn-outline-primary">
+                <i class="fas fa-users"></i> Zarządzaj Ekipami
+            </a>
+        </div>
+    </div>
+    
+    <!-- Statystyki -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="stats-card">
+                <h6 class="text-muted mb-3">Podsumowanie miesiąca</h6>
+                <div class="stat-item">
+                    <span>Aktywne ekipy:</span>
+                    <strong>{{ teams|length }}</strong>
+                </div>
+                <div class="stat-item">
+                    <span>Przypisania:</span>
+                    <strong id="totalAssignments">0</strong>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Kalendarz -->
+    <div class="calendar-container">
+        <div class="calendar-header">
+            <h4 class="mb-0">{{ month_name }} {{ year }}</h4>
+            <div class="calendar-nav">
+                <a href="{{ url_for('teams.workload_calendar', year=prev_year, month=prev_month) }}" 
+                   class="btn btn-light btn-sm">
+                    <i class="fas fa-chevron-left"></i> Poprzedni
+                </a>
+                <a href="{{ url_for('teams.workload_calendar') }}" 
+                   class="btn btn-light btn-sm">
+                    Dziś
+                </a>
+                <a href="{{ url_for('teams.workload_calendar', year=next_year, month=next_month) }}" 
+                   class="btn btn-light btn-sm">
+                    Następny <i class="fas fa-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+        
+        <table class="calendar-table">
+            <thead>
+                <tr>
+                    <th>Pon</th>
+                    <th>Wt</th>
+                    <th>Śr</th>
+                    <th>Czw</th>
+                    <th>Pt</th>
+                    <th style="color: #dc3545;">Sob</th>
+                    <th style="color: #dc3545;">Ndz</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for week in calendar_data %}
+                <tr>
+                    {% for day in week %}
+                        {% if day %}
+                        <td class="calendar-day {% if day.is_today %}today{% endif %} {% if day.is_weekend %}weekend{% endif %}">
+                            <div class="day-number">{{ day.day }}</div>
+                            {% if day.assignments %}
+                                {% for assignment in day.assignments %}
+                                <div class="assignment-item" 
+                                     style="background-color: {{ assignment.team_color }};"
+                                     title="{{ assignment.team }}: {{ assignment.project }}"
+                                     onclick="showProjectDetails({{ assignment.project_id }})">
+                                    <strong>{{ assignment.team }}</strong>: {{ assignment.project[:20] }}
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                {% if not day.is_weekend %}
+                                <div class="empty-day">Wolne</div>
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                        {% else %}
+                        <td style="background: #f8f9fa;"></td>
+                        {% endif %}
+                    {% endfor %}
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    
+    <!-- Legenda ekip -->
+    <div class="teams-legend">
+        <h5>Ekipy:</h5>
+        {% for team in teams %}
+        <span class="team-legend-item" style="background-color: {{ team.color }};">
+            {{ team.name }} ({{ team.members|length }} osób)
+        </span>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Modal szczegółów projektu -->
+<div class="modal fade" id="projectModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Szczegóły projektu</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="projectDetails">
+                <!-- Załadowane dynamicznie -->
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showProjectDetails(projectId) {
+    // Tutaj możesz załadować szczegóły projektu
+    window.location.href = `/projects/${projectId}`;
+}
+
+// Policz wszystkie przypisania
+document.addEventListener('DOMContentLoaded', function() {
+    const assignments = document.querySelectorAll('.assignment-item');
+    document.getElementById('totalAssignments').textContent = assignments.length;
+});
+</script>
+{% endblock %}
+
+<!-- templates/teams/manage.html -->
+{% extends "layout.html" %}
+
+{% block title %}Zarządzanie Ekipami{% endblock %}
+
+{% block styles %}
+<style>
+    .team-card {
+        background: white;
+        border-radius: 8px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        transition: all 0.3s ease;
+    }
+    
+    .team-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+    }
+    
+    .team-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    
+    .team-name {
+        font-size: 1.25rem;
+        font-weight: bold;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .team-color-badge {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        display: inline-block;
+    }
+    
+    .team-members {
+        margin-top: 10px;
+    }
+    
+    .member-badge {
+        display: inline-block;
+        padding: 5px 10px;
+        margin: 2px;
+        background: #e9ecef;
+        border-radius: 15px;
+        font-size: 14px;
+    }
+    
+    .empty-state {
+        text-align: center;
+        padding: 60px 20px;
+        color: #6c757d;
+    }
+    
+    .empty-state i {
+        font-size: 4rem;
+        margin-bottom: 20px;
+        opacity: 0.5;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Zarządzanie Ekipami</h1>
+        <div>
+            <a href="{{ url_for('teams.workload_calendar') }}" class="btn btn-outline-secondary">
+                <i class="fas fa-calendar"></i> Kalendarz
+            </a>
+            <a href="{{ url_for('teams.create_team') }}" class="btn btn-primary">
+                <i class="fas fa-plus"></i> Nowa Ekipa
+            </a>
+        </div>
+    </div>
+    
+    {% if teams %}
+    <div class="row">
+        {% for team in teams %}
+        <div class="col-md-6 col-lg-4">
+            <div class="team-card">
+                <div class="team-header">
+                    <div class="team-name">
+                        <span class="team-color-badge" style="background-color: {{ team.color }};"></span>
+                        {{ team.name }}
+                    </div>
+                    <div class="dropdown">
+                        <button class="btn btn-sm btn-light" data-bs-toggle="dropdown">
+                            <i class="fas fa-ellipsis-v"></i>
+                        </button>
+                        <ul class="dropdown-menu">
+                            <li>
+                                <a class="dropdown-item" href="{{ url_for('teams.team_members', team_id=team.id) }}">
+                                    <i class="fas fa-users"></i> Członkowie
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dropdown-item" href="{{ url_for('teams.add_member', team_id=team.id) }}">
+                                    <i class="fas fa-user-plus"></i> Dodaj członka
+                                </a>
+                            </li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li>
+                                <form method="POST" action="{{ url_for('teams.delete_team', team_id=team.id) }}"
+                                      onsubmit="return confirm('Czy na pewno chcesz usunąć tę ekipę?')">
+                                    <button type="submit" class="dropdown-item text-danger">
+                                        <i class="fas fa-trash"></i> Usuń ekipę
+                                    </button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                
+                <div class="team-members">
+                    <strong>Członkowie ({{ team.members|length }}):</strong>
+                    {% if team.members %}
+                    <div class="mt-2">
+                        {% for member in team.members[:5] %}
+                        <span class="member-badge">
+                            <i class="fas fa-user"></i> {{ member.full_name }}
+                        </span>
+                        {% endfor %}
+                        {% if team.members|length > 5 %}
+                        <span class="member-badge">+{{ team.members|length - 5 }} więcej</span>
+                        {% endif %}
+                    </div>
+                    {% else %}
+                    <p class="text-muted mt-2">Brak członków</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <i class="fas fa-users"></i>
+        <h4>Brak ekip</h4>
+        <p>Utwórz pierwszą ekipę produkcyjną</p>
+        <a href="{{ url_for('teams.create_team') }}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Utwórz Ekipę
+        </a>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,224 @@
+{% extends "layout.html" %}
+
+{% block title %}Zarządzanie Częściami - {{ model.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Części dla Modelu: {{ model.name }}</h1>
+    <div>
+        <a href="{{ url_for('admin.chair_model_view', id=model.id) }}" class="btn btn-outline-secondary me-2">
+            <i class="fas fa-eye me-1"></i> Widok Modelu
+        </a>
+        <a href="{{ url_for('admin.chair_models_list') }}" class="btn btn-outline-primary">
+            <i class="fas fa-arrow-left me-1"></i> Powrót do Listy
+        </a>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-5">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Dodaj Część do Modelu</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.part_id.label(class="form-label") }}
+                        {{ form.part_id(class="form-select") }}
+                        {% for error in form.part_id.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.quantity_per_chair.label(class="form-label") }}
+                        {{ form.quantity_per_chair(class="form-control", type="number", min="1") }}
+                        {% for error in form.quantity_per_chair.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        <div class="form-label">Typ części</div>
+                        <div class="form-check">
+                            {{ form.is_seat(class="form-check-input") }}
+                            {{ form.is_seat.label(class="form-check-label") }}
+                        </div>
+                        <div class="form-check">
+                            {{ form.is_backrest(class="form-check-input") }}
+                            {{ form.is_backrest.label(class="form-check-label") }}
+                        </div>
+                        <div class="form-check">
+                            {{ form.is_leg(class="form-check-input") }}
+                            {{ form.is_leg.label(class="form-check-label") }}
+                        </div>
+                    </div>
+                    
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Informacje o Modelu</h5>
+            </div>
+            <div class="card-body">
+                {% if model.image_path %}
+                <div class="text-center mb-3">
+                    <img src="{{ url_for('static', filename='uploads/models/' + model.image_path) }}" 
+                         alt="{{ model.name }}" class="img-fluid rounded" style="max-height: 150px;">
+                </div>
+                {% endif %}
+                
+                <p><strong>Nazwa:</strong> {{ model.name }}</p>
+                <p><strong>Liczba części:</strong> {{ model.parts.count() }}</p>
+                <p><strong>Data utworzenia:</strong> {{ model.created_at.strftime('%Y-%m-%d') }}</p>
+                
+                {% if model.description %}
+                <hr>
+                <p><strong>Opis:</strong><br>{{ model.description[:100] }}{% if model.description|length > 100 %}...{% endif %}</p>
+                {% endif %}
+                
+                <a href="{{ url_for('admin.chair_model_edit', id=model.id) }}" class="btn btn-outline-secondary btn-sm mt-2">
+                    <i class="fas fa-edit me-1"></i> Edytuj Model
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-7">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Lista Części Modelu</h5>
+            </div>
+            <div class="card-body">
+                {% if model.parts.count() > 0 %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Nazwa części</th>
+                                <th>Kategoria</th>
+                                <th>Ilość</th>
+                                <th>Typ</th>
+                                <th>Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for model_part in model.parts %}
+                            <tr>
+                                <td>{{ model_part.part.name }}</td>
+                                <td>{{ model_part.part.category.name }}</td>
+                                <td>{{ model_part.quantity_per_chair }}</td>
+                                <td>
+                                    {% if model_part.is_seat %}
+                                        <span class="badge bg-info">Siedzisko</span>
+                                    {% elif model_part.is_backrest %}
+                                        <span class="badge bg-success">Oparcie</span>
+                                    {% elif model_part.is_leg %}
+                                        <span class="badge bg-warning">Noga</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">Inna</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button" class="btn btn-outline-primary" data-bs-toggle="modal" 
+                                                data-bs-target="#editPartModal{{ model_part.id }}">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                        <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" 
+                                                data-bs-target="#deletePartModal{{ model_part.id }}">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                    
+                                    <!-- Modal edycji części -->
+                                    <div class="modal fade" id="editPartModal{{ model_part.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Edytuj {{ model_part.part.name }}</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+                                                </div>
+                                                <form method="POST" action="{{ url_for('admin.chair_model_part_update', model_id=model.id, part_id=model_part.id) }}">
+                                                    <div class="modal-body">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        
+                                                        <div class="mb-3">
+                                                            <label class="form-label">Ilość na fotel</label>
+                                                            <input type="number" name="quantity_per_chair" class="form-control" 
+                                                                   value="{{ model_part.quantity_per_chair }}" min="1" required>
+                                                        </div>
+                                                        
+                                                        <div class="mb-3">
+                                                            <div class="form-label">Typ części</div>
+                                                            <div class="form-check">
+                                                                <input type="checkbox" class="form-check-input" id="is_seat{{ model_part.id }}" 
+                                                                      name="is_seat" {% if model_part.is_seat %}checked{% endif %}>
+                                                                <label class="form-check-label" for="is_seat{{ model_part.id }}">Siedzisko</label>
+                                                            </div>
+                                                            <div class="form-check">
+                                                                <input type="checkbox" class="form-check-input" id="is_backrest{{ model_part.id }}" 
+                                                                      name="is_backrest" {% if model_part.is_backrest %}checked{% endif %}>
+                                                                <label class="form-check-label" for="is_backrest{{ model_part.id }}">Oparcie</label>
+                                                            </div>
+                                                            <div class="form-check">
+                                                                <input type="checkbox" class="form-check-input" id="is_leg{{ model_part.id }}" 
+                                                                      name="is_leg" {% if model_part.is_leg %}checked{% endif %}>
+                                                                <label class="form-check-label" for="is_leg{{ model_part.id }}">Noga</label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+                                                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                                                        <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+                                                    </div>
+                                                </form>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    
+                                    <!-- Modal usuwania części -->
+                                    <div class="modal fade" id="deletePartModal{{ model_part.id }}" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <h5 class="modal-title">Potwierdź usunięcie</h5>
+                                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <p>Czy na pewno chcesz usunąć część "{{ model_part.part.name }}" z modelu?</p>
+                                                </div>
+                                                <div class="modal-footer">
+                                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                                                    <form method="POST" action="{{ url_for('admin.chair_model_part_delete', model_id=model.id, part_id=model_part.id) }}">
+                                                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                        <button type="submit" class="btn btn-danger">Usuń</button>
+                                                    </form>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i> Ten model nie ma jeszcze przypisanych części. Użyj formularza, aby dodać części.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

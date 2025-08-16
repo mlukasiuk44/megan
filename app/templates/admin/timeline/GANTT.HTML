@@ -1,0 +1,388 @@
+{% extends "layout.html" %}
+
+{% block title %}Wykres Gantta - Harmonogramy{% endblock %}
+
+{% block content %}
+<style>
+    .gantt-container {
+        background: white;
+        border-radius: 8px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        padding: 20px;
+        margin-bottom: 30px;
+    }
+    
+    .gantt-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    
+    .gantt-filters {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    
+    .gantt-chart {
+        width: 100%;
+        height: 600px;
+        overflow: auto;
+    }
+    
+    #ganttChart {
+        width: 100%;
+        height: 100%;
+    }
+    
+    .filter-group {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .filter-group label {
+        margin: 0;
+        font-weight: 500;
+    }
+    
+    .btn-export {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+    }
+    
+    .legend {
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .legend-title {
+        font-weight: 600;
+        margin-bottom: 10px;
+    }
+    
+    .legend-items {
+        display: flex;
+        gap: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .legend-item {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .legend-color {
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+    }
+</style>
+
+<div class="container-fluid">
+    <div class="row">
+        <div class="col-12">
+            <nav aria-label="breadcrumb">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a href="{{ url_for('admin.dashboard') }}">Panel</a></li>
+                    <li class="breadcrumb-item"><a href="{{ url_for('timeline.dashboard') }}">Harmonogramy</a></li>
+                    <li class="breadcrumb-item active">Wykres Gantta</li>
+                </ol>
+            </nav>
+        </div>
+    </div>
+
+    <div class="gantt-container">
+        <div class="gantt-header">
+            <h2>Wykres Gantta - Harmonogramy Produkcji</h2>
+            <button class="btn btn-success btn-export" onclick="exportChart()">
+                <i class="fas fa-download"></i> Eksportuj
+            </button>
+        </div>
+
+        <div class="gantt-filters">
+            <div class="filter-group">
+                <label for="startDate">Od:</label>
+                <input type="date" id="startDate" class="form-control form-control-sm" 
+                       value="{{ start_date.strftime('%Y-%m-%d') }}" onchange="updateFilters()">
+            </div>
+            
+            <div class="filter-group">
+                <label for="endDate">Do:</label>
+                <input type="date" id="endDate" class="form-control form-control-sm" 
+                       value="{{ end_date.strftime('%Y-%m-%d') }}" onchange="updateFilters()">
+            </div>
+            
+            <div class="filter-group">
+                <label for="statusFilter">Status:</label>
+                <select id="statusFilter" class="form-control form-control-sm" onchange="updateFilters()">
+                    <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Aktywne</option>
+                    <option value="all" {% if status_filter == 'all' %}selected{% endif %}>Wszystkie</option>
+                    <option value="confirmed" {% if status_filter == 'confirmed' %}selected{% endif %}>Potwierdzone</option>
+                    <option value="in_progress" {% if status_filter == 'in_progress' %}selected{% endif %}>W trakcie</option>
+                    <option value="completed" {% if status_filter == 'completed' %}selected{% endif %}>Zakończone</option>
+                </select>
+            </div>
+            
+            <a href="{{ url_for('timeline.calendar_view') }}" class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-calendar"></i> Widok kalendarza
+            </a>
+        </div>
+
+        <div class="gantt-chart">
+            <canvas id="ganttChart"></canvas>
+        </div>
+
+        <div class="legend">
+            <div class="legend-title">Legenda statusów:</div>
+            <div class="legend-items">
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #6c757d;"></div>
+                    <span>Oczekujący</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #ffc107;"></div>
+                    <span>W trakcie</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #28a745;"></div>
+                    <span>Zakończony</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #dc3545;"></div>
+                    <span>Opóźniony</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color" style="background-color: #17a2b8;"></div>
+                    <span>Wstrzymany</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Include Chart.js library -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+<script src="https://cdn.jsdelivr.net/npm/date-fns"></script>
+
+<script>
+// Gantt chart data from backend
+const ganttData = {{ gantt_data | tojson }};
+
+// Chart instance
+let ganttChart = null;
+
+// Initialize chart on page load
+document.addEventListener('DOMContentLoaded', function() {
+    createGanttChart();
+});
+
+function createGanttChart() {
+    const ctx = document.getElementById('ganttChart').getContext('2d');
+    
+    // Prepare data for Chart.js
+    const datasets = prepareDatasets();
+    
+    // Destroy existing chart if it exists
+    if (ganttChart) {
+        ganttChart.destroy();
+    }
+    
+    // Create new chart
+    ganttChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            datasets: datasets
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                title: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const item = context.raw;
+                            return [
+                                `Etap: ${item.stage}`,
+                                `Zespół: ${item.team}`,
+                                `Start: ${formatDate(item.x[0])}`,
+                                `Koniec: ${formatDate(item.x[1])}`,
+                                `Postęp: ${item.progress}%`,
+                                `Status: ${getStatusLabel(item.status)}`
+                            ];
+                        }
+                    }
+                },
+                legend: {
+                    display: false
+                }
+            },
+            scales: {
+                x: {
+                    type: 'time',
+                    time: {
+                        unit: 'day',
+                        displayFormats: {
+                            day: 'dd.MM'
+                        }
+                    },
+                    position: 'top',
+                    grid: {
+                        display: true,
+                        drawOnChartArea: true,
+                        drawTicks: true
+                    }
+                },
+                y: {
+                    stacked: true,
+                    grid: {
+                        display: false
+                    }
+                }
+            },
+            onClick: function(event, elements) {
+                if (elements.length > 0) {
+                    const index = elements[0].index;
+                    const dataset = elements[0].datasetIndex;
+                    const item = ganttChart.data.datasets[dataset].data[index];
+                    // You can add click handling here, e.g., navigate to stage details
+                    console.log('Clicked on:', item);
+                }
+            }
+        }
+    });
+}
+
+function prepareDatasets() {
+    // Group data by project
+    const projectGroups = {};
+    
+    ganttData.forEach(item => {
+        if (!projectGroups[item.project]) {
+            projectGroups[item.project] = [];
+        }
+        projectGroups[item.project].push(item);
+    });
+    
+    // Create datasets
+    const datasets = [];
+    let yIndex = 0;
+    
+    Object.keys(projectGroups).forEach(project => {
+        const projectData = projectGroups[project];
+        
+        projectData.forEach(item => {
+            datasets.push({
+                label: item.stage,
+                data: [{
+                    x: [new Date(item.start), new Date(item.end)],
+                    y: yIndex,
+                    project: item.project,
+                    stage: item.stage,
+                    team: item.team,
+                    progress: item.progress,
+                    status: item.status
+                }],
+                backgroundColor: item.color,
+                borderColor: item.color,
+                borderWidth: 1,
+                barPercentage: 0.5,
+                categoryPercentage: 0.8
+            });
+        });
+        
+        yIndex++;
+    });
+    
+    return datasets;
+}
+
+function formatDate(date) {
+    return new Date(date).toLocaleDateString('pl-PL');
+}
+
+function getStatusLabel(status) {
+    const labels = {
+        'pending': 'Oczekujący',
+        'in_progress': 'W trakcie',
+        'completed': 'Zakończony',
+        'delayed': 'Opóźniony',
+        'on_hold': 'Wstrzymany'
+    };
+    return labels[status] || status;
+}
+
+function updateFilters() {
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    const status = document.getElementById('statusFilter').value;
+    
+    // Redirect with new parameters
+    const params = new URLSearchParams({
+        start_date: startDate,
+        end_date: endDate,
+        status: status
+    });
+    
+    window.location.href = `{{ url_for('timeline.gantt_view') }}?${params.toString()}`;
+}
+
+function exportChart() {
+    // Get canvas element
+    const canvas = document.getElementById('ganttChart');
+    
+    // Convert to image
+    canvas.toBlob(function(blob) {
+        // Create download link
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `gantt_chart_${new Date().toISOString().split('T')[0]}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    });
+}
+
+// Add today line
+function addTodayLine() {
+    if (ganttChart) {
+        const today = new Date();
+        const annotation = {
+            type: 'line',
+            scaleID: 'x',
+            value: today,
+            borderColor: 'red',
+            borderWidth: 2,
+            borderDash: [5, 5],
+            label: {
+                content: 'Dziś',
+                enabled: true,
+                position: 'start'
+            }
+        };
+        
+        if (!ganttChart.options.plugins.annotation) {
+            ganttChart.options.plugins.annotation = { annotations: {} };
+        }
+        ganttChart.options.plugins.annotation.annotations.today = annotation;
+        ganttChart.update();
+    }
+}
+
+// Call addTodayLine after chart creation
+setTimeout(addTodayLine, 100);
+</script>
+{% endblock %}

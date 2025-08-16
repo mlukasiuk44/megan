@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <title>Karta Produkcyjna - {{ project.name }}</title>
+    <style>
+        @page {
+            size: A4;
+            margin: 1cm;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 10pt;
+            line-height: 1.4;
+            color: #333;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #1a237e;
+            padding-bottom: 15px;
+        }
+        
+        .logo {
+            max-height: 60px;
+            margin-bottom: 10px;
+        }
+        
+        h1 {
+            color: #1a237e;
+            font-size: 20pt;
+            margin: 8px 0;
+        }
+        
+        h2 {
+            color: #1a237e;
+            font-size: 14pt;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #ddd;
+            padding-bottom: 3px;
+            page-break-after: avoid;
+        }
+        
+        h3 {
+            color: #333;
+            font-size: 11pt;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            page-break-after: avoid;
+        }
+        
+        .info-section {
+            background-color: #f8f9fa;
+            padding: 10px;
+            border-radius: 3px;
+            margin-bottom: 15px;
+            page-break-inside: avoid;
+        }
+        
+        .info-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        
+        .info-row {
+            display: flex;
+            margin-bottom: 5px;
+        }
+        
+        .info-label {
+            font-weight: bold;
+            min-width: 140px;
+            color: #555;
+            font-size: 9pt;
+        }
+        
+        .info-value {
+            flex: 1;
+            font-size: 9pt;
+        }
+        
+        .config-section {
+            margin-bottom: 15px;
+            page-break-inside: avoid;
+        }
+        
+        .config-category {
+            background-color: #e9ecef;
+            padding: 5px 10px;
+            margin-top: 10px;
+            margin-bottom: 5px;
+            font-weight: bold;
+            border-left: 3px solid #007bff;
+            font-size: 10pt;
+        }
+        
+        .config-items {
+            padding-left: 15px;
+        }
+        
+        .config-item {
+            display: flex;
+            margin-bottom: 3px;
+            font-size: 9pt;
+        }
+        
+        .config-label {
+            font-weight: 600;
+            min-width: 150px;
+            color: #666;
+        }
+        
+        .config-value {
+            flex: 1;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 15px;
+            font-size: 9pt;
+            page-break-inside: avoid;
+        }
+        
+        th {
+            background-color: #1a237e;
+            color: white;
+            text-align: left;
+            padding: 6px;
+            font-weight: bold;
+            font-size: 9pt;
+        }
+        
+        td {
+            padding: 5px;
+            border-bottom: 1px solid #ddd;
+            font-size: 9pt;
+        }
+        
+        tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        
+        .text-center {
+            text-align: center;
+        }
+        
+        .text-right {
+            text-align: right;
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-size: 8pt;
+            font-weight: bold;
+        }
+        
+        .badge-success { background-color: #28a745; color: white; }
+        .badge-warning { background-color: #ffc107; color: #333; }
+        .badge-danger { background-color: #dc3545; color: white; }
+        .badge-info { background-color: #17a2b8; color: white; }
+        .badge-secondary { background-color: #6c757d; color: white; }
+        
+        .category-header {
+            background-color: #e9ecef;
+            padding: 8px;
+            margin-top: 15px;
+            margin-bottom: 8px;
+            font-weight: bold;
+            border-left: 4px solid;
+            font-size: 10pt;
+        }
+        
+        .stopa-border { border-left-color: #FF6B6B; }
+        .noga-border { border-left-color: #4ECDC4; }
+        .stelaz-border { border-left-color: #45B7D1; }
+        .boczek-border { border-left-color: #96CEB4; }
+        .podlokietnik-border { border-left-color: #FECA57; }
+        .siedzisko-border { border-left-color: #DDA0DD; }
+        .oparcie-border { border-left-color: #98D8C8; }
+        .tkanina-border { border-left-color: #FFB6C1; }
+        .akcesoria-border { border-left-color: #87CEEB; }
+        .inne-border { border-left-color: #D3D3D3; }
+        
+        .specification-box {
+            background-color: #fff9e6;
+            border: 1px solid #ffc107;
+            border-radius: 3px;
+            padding: 10px;
+            margin-bottom: 15px;
+            page-break-inside: avoid;
+        }
+        
+        .specification-item {
+            padding: 2px 0;
+            font-size: 9pt;
+            border-bottom: 1px dotted #ddd;
+        }
+        
+        .specification-item:last-child {
+            border-bottom: none;
+        }
+        
+        .parts-summary {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f0f0f0;
+            border: 1px solid #1a237e;
+            border-radius: 3px;
+            page-break-inside: avoid;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+        }
+        
+        .summary-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px dotted #ccc;
+        }
+        
+        .summary-label {
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .summary-value {
+            font-weight: bold;
+            color: #1a237e;
+        }
+        
+        .footer {
+            margin-top: 30px;
+            text-align: center;
+            font-size: 9pt;
+            color: #666;
+            border-top: 1px solid #ddd;
+            padding-top: 15px;
+        }
+        
+        .progress-bar {
+            background-color: #e9ecef;
+            height: 15px;
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 3px 0;
+            display: inline-block;
+            width: 100px;
+        }
+        
+        .progress-fill {
+            background-color: #28a745;
+            height: 100%;
+            text-align: center;
+            color: white;
+            font-size: 8pt;
+            line-height: 15px;
+        }
+        
+        .progress-fill.warning {
+            background-color: #ffc107;
+            color: #333;
+        }
+        
+        @media print {
+            .no-print {
+                display: none;
+            }
+            
+            .page-break {
+                page-break-before: always;
+            }
+            
+            h2 {
+                page-break-after: avoid;
+            }
+            
+            .config-section {
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Nagłówek -->
+    <div class="header">
+        {% if logo_path %}
+        <img src="{{ logo_path }}" alt="Logo" class="logo">
+        {% endif %}
+        <h1>Karta Produkcyjna: {{ project.name }}</h1>
+        <div>Data wydruku: {{ now.strftime('%d.%m.%Y %H:%M') }}</div>
+    </div>
+    
+    <!-- Podstawowe informacje -->
+    <div class="info-section">
+        <h2>Informacje podstawowe</h2>
+        <div class="info-grid">
+            <div class="info-row">
+                <span class="info-label">Klient:</span>
+                <span class="info-value">{{ project.client_name or 'Nie określono' }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Status:</span>
+                <span class="info-value">
+                    <span class="badge badge-{{ 'success' if project.status == 'approved' else 'warning' if project.status == 'submitted' else 'info' }}">
+                        {{ project.get_status_display() }}
+                    </span>
+                </span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Ilość miejsc:</span>
+                <span class="info-value">{{ project.quantity }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Priorytet:</span>
+                <span class="info-value">
+                    <span class="badge badge-{{ 'danger' if project.priority == 'very_urgent' else 'warning' if project.priority == 'urgent' else 'secondary' }}">
+                        {{ project.get_priority_display() }}
+                    </span>
+                </span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Termin realizacji:</span>
+                <span class="info-value">{{ project.deadline.strftime('%d.%m.%Y') }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Postęp ogólny:</span>
+                <span class="info-value">
+                    <div class="progress-bar">
+                        <div class="progress-fill" style="width: {{ project.completion_percentage() }}%;">
+                            {{ project.completion_percentage() }}%
+                        </div>
+                    </div>
+                </span>
+            </div>
+            {% if project.model %}
+            <div class="info-row">
+                <span class="info-label">Model krzesła:</span>
+                <span class="info-value">{{ project.model.name or 'Nie określono' }}</span>
+            </div>
+            {% endif %}
+            <div class="info-row">
+                <span class="info-label">Wymaga montażu:</span>
+                <span class="info-value">{{ 'TAK' if project.assembly_required else 'NIE' }}</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Wymiary i ilości -->
+    {% if project.configuration %}
+    <div class="info-section">
+        <h2>Wymiary i ilości</h2>
+        <div class="info-grid">
+            <div class="info-row">
+                <span class="info-label">Szerokość siedziska:</span>
+                <span class="info-value">{{ project.configuration.seat_width or '-' }} cm</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Głębokość siedziska:</span>
+                <span class="info-value">{{ project.configuration.seat_depth or '-' }} cm</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Wysokość całkowita:</span>
+                <span class="info-value">{{ project.configuration.total_height or '-' }} cm</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Wysokość oparcia:</span>
+                <span class="info-value">{{ project.configuration.backrest_height or '-' }} cm</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">1-osobowe:</span>
+                <span class="info-value">{{ project.quantity_1person or 0 }} szt.</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">2-osobowe:</span>
+                <span class="info-value">{{ project.quantity_2person or 0 }} szt.</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">3-osobowe:</span>
+                <span class="info-value">{{ project.quantity_3person or 0 }} szt.</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">4-osobowe:</span>
+                <span class="info-value">{{ project.quantity_4person or 0 }} szt.</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Straponteny:</span>
+                <span class="info-value">{{ project.quantity_straponteny or 0 }} szt.</span>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Informacje o hali -->
+    <div class="info-section">
+        <h2>Informacje o hali</h2>
+        <div class="info-grid">
+            <div class="info-row">
+                <span class="info-label">Pochył widowni:</span>
+                <span class="info-value">{{ project.hall_slope_percentage or 0 }}%</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Montaż do podłogi:</span>
+                <span class="info-value">
+                    {% if project.mounting_to_floor %}
+                        <span class="badge badge-success">TAK</span>
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+            {% if project.configuration %}
+            <div class="info-row">
+                <span class="info-label">Liczba stopni:</span>
+                <span class="info-value">{{ project.configuration.hall_steps_count or '-' }}</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Wysokość stopnia:</span>
+                <span class="info-value">{{ project.configuration.hall_step_height or '-' }} cm</span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Typ podłogi:</span>
+                <span class="info-value">{{ project.configuration.hall_floor_type or 'Nie określono' }}</span>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- Konfiguracja szczegółowa krzesła -->
+    {% if project.configuration %}
+    <h2>Konfiguracja krzesła - szczegóły</h2>
+    
+    <div class="config-section">
+        <!-- 1. STOPA -->
+        <div class="config-category">1. Stopa</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ stopy:</span>
+                <span class="config-value">{{ project.configuration.foot_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Materiał:</span>
+                <span class="config-value">{{ project.configuration.foot_material or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kolor:</span>
+                <span class="config-value">{{ project.configuration.foot_color or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Ilość na fotel:</span>
+                <span class="config-value">{{ project.configuration.foot_quantity or '-' }}</span>
+            </div>
+        </div>
+        
+        <!-- 2. NOGA -->
+        <div class="config-category">2. Noga</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ nogi:</span>
+                <span class="config-value">{{ project.configuration.leg_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Materiał:</span>
+                <span class="config-value">{{ project.configuration.leg_material or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Wysokość:</span>
+                <span class="config-value">{{ project.configuration.leg_height or '-' }} cm</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kolor:</span>
+                <span class="config-value">{{ project.configuration.leg_color or 'Nie określono' }}</span>
+            </div>
+        </div>
+        
+        <!-- 3. STELAŻ METALOWY -->
+        <div class="config-category">3. Stelaż metalowy</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ stelaża:</span>
+                <span class="config-value">{{ project.configuration.metal_frame_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Powłoka:</span>
+                <span class="config-value">{{ project.configuration.metal_frame_coating or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kolor:</span>
+                <span class="config-value">{{ project.configuration.metal_frame_color or project.configuration.metal_color or 'Nie określono' }}</span>
+            </div>
+        </div>
+        
+        <!-- 4. BOCZEK -->
+        <div class="config-category">4. Boczek</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Pozycja boczków:</span>
+                <span class="config-value">{{ project.configuration.side_panels or 'Brak' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Materiał:</span>
+                <span class="config-value">{{ project.configuration.side_panel_material or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kolor:</span>
+                <span class="config-value">{{ project.configuration.side_panel_color or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Grubość:</span>
+                <span class="config-value">{{ project.configuration.side_panel_thickness or '-' }} mm</span>
+            </div>
+        </div>
+        
+        <!-- 5. PODŁOKIETNIK -->
+        <div class="config-category">5. Podłokietnik</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ:</span>
+                <span class="config-value">{{ project.configuration.armrest_type or 'Brak' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Materiał:</span>
+                <span class="config-value">{{ project.configuration.armrest_material or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kolor:</span>
+                <span class="config-value">{{ project.configuration.armrest_color or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Wkładka podłokietnika:</span>
+                <span class="config-value">
+                    {% if project.configuration.armrest_insert %}
+                        <span class="badge badge-success">TAK</span>
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+        
+        <!-- 6. SIEDZISKO -->
+        <div class="config-category">6. Siedzisko</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ siedziska:</span>
+                <span class="config-value">{{ project.configuration.seat_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Pianka siedziska:</span>
+                <span class="config-value">{{ project.configuration.seat_foam_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Szerokość:</span>
+                <span class="config-value">{{ project.configuration.seat_width or '-' }} cm</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Głębokość:</span>
+                <span class="config-value">{{ project.configuration.seat_depth or '-' }} cm</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Pozycja zawiasu:</span>
+                <span class="config-value">{{ project.configuration.seat_hinge_position or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Spowalniacz:</span>
+                <span class="config-value">
+                    {% if project.configuration.has_retarder or project.configuration.seat_retarder_required %}
+                        <span class="badge badge-success">TAK</span>
+                        {% if project.configuration.seat_retarder_type %}
+                            - {{ project.configuration.seat_retarder_type }}
+                        {% endif %}
+                        {% if project.configuration.seat_retarder_brand %}
+                            ({{ project.configuration.seat_retarder_brand }})
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+        
+        <!-- 7. OPARCIE -->
+        <div class="config-category">7. Oparcie</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ oparcia:</span>
+                <span class="config-value">{{ project.configuration.backrest_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Wysokość oparcia:</span>
+                <span class="config-value">{{ project.configuration.backrest_height or '-' }} cm</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Pianka oparcia:</span>
+                <span class="config-value">{{ project.configuration.backrest_foam_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kolor:</span>
+                <span class="config-value">{{ project.configuration.backrest_color or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Zagłówek:</span>
+                <span class="config-value">
+                    {% if project.configuration.has_headrest %}
+                        <span class="badge badge-success">TAK</span>
+                        {% if project.configuration.headrest_type %}
+                            - {{ project.configuration.headrest_type }}
+                        {% endif %}
+                        {% if project.configuration.headrest_color %}
+                            ({{ project.configuration.headrest_color }})
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+        
+        <!-- 8. TKANINA I PRZESZYCIE -->
+        <div class="config-category">8. Tkanina i przeszycie</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Rodzaj tkaniny:</span>
+                <span class="config-value">{{ project.configuration.fabric_type or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Kod koloru:</span>
+                <span class="config-value">{{ project.configuration.fabric_color_code or 'Nie określono' }}</span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Wzór przeszycia:</span>
+                <span class="config-value">{{ project.configuration.stitching_pattern or 'Nie określono' }}</span>
+            </div>
+        </div>
+        
+        <!-- 9. LAMINOWANIE -->
+        {% if project.configuration.lamination_required %}
+        <div class="config-category">9. Laminowanie</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Wymaga laminowania:</span>
+                <span class="config-value"><span class="badge badge-success">TAK</span></span>
+            </div>
+            {% if project.configuration.lamination_type %}
+            <div class="config-item">
+                <span class="config-label">Typ:</span>
+                <span class="config-value">{{ project.configuration.lamination_type }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.lamination_areas %}
+            <div class="config-item">
+                <span class="config-label">Obszary:</span>
+                <span class="config-value">{{ project.configuration.lamination_areas }}</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <!-- 10. AKCESORIA -->
+        <div class="config-category">10. Akcesoria i dodatki</div>
+        <div class="config-items">
+            {% if project.configuration.cup_holders or project.configuration.cup_holders_custom %}
+            <div class="config-item">
+                <span class="config-label">Uchwyty na kubki:</span>
+                <span class="config-value">{{ project.configuration.cup_holders_custom or project.configuration.cup_holders }}</span>
+            </div>
+            {% endif %}
+            <div class="config-item">
+                <span class="config-label">Stoliki:</span>
+                <span class="config-value">
+                    {% if project.configuration.has_table %}
+                        <span class="badge badge-success">TAK</span>
+                        {% if project.configuration.table_type %}
+                            - {{ project.configuration.table_type }}
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Pulpity:</span>
+                <span class="config-value">
+                    {% if project.configuration.has_writing_pad %}
+                        <span class="badge badge-success">TAK</span>
+                        {% if project.configuration.writing_pad_type %}
+                            - {{ project.configuration.writing_pad_type }}
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+        
+        <!-- 11. NUMERACJA -->
+        <div class="config-category">11. Numeracja</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Numeracja miejsc:</span>
+                <span class="config-value">
+                    {% if project.configuration.has_seat_numbers %}
+                        <span class="badge badge-success">TAK</span>
+                        {% if project.configuration.seat_number_type %}
+                            - {{ project.configuration.seat_number_type }}
+                        {% endif %}
+                        {% if project.configuration.seat_number_location %}
+                            ({{ project.configuration.seat_number_location }})
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+            <div class="config-item">
+                <span class="config-label">Numeracja rzędów:</span>
+                <span class="config-value">
+                    {% if project.configuration.has_row_numbers %}
+                        <span class="badge badge-success">TAK</span>
+                        {% if project.configuration.row_number_type %}
+                            - {{ project.configuration.row_number_type }}
+                        {% endif %}
+                        {% if project.configuration.row_number_location %}
+                            ({{ project.configuration.row_number_location }})
+                        {% endif %}
+                    {% else %}
+                        <span class="badge badge-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+            {% if project.configuration.numeration_method %}
+            <div class="config-item">
+                <span class="config-label">Metoda numeracji:</span>
+                <span class="config-value">{{ project.configuration.numeration_method }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.numeration_color %}
+            <div class="config-item">
+                <span class="config-label">Kolor numeracji:</span>
+                <span class="config-value">{{ project.configuration.numeration_color }}</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        <!-- 12. PAKOWANIE -->
+        {% if project.configuration.packaging_type %}
+        <div class="config-category">12. Pakowanie i kartony</div>
+        <div class="config-items">
+            <div class="config-item">
+                <span class="config-label">Typ opakowania:</span>
+                <span class="config-value">{{ project.configuration.packaging_type }}</span>
+            </div>
+            {% if project.configuration.packaging_quantity %}
+            <div class="config-item">
+                <span class="config-label">Ilość kartonów:</span>
+                <span class="config-value">{{ project.configuration.packaging_quantity }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.packaging_size %}
+            <div class="config-item">
+                <span class="config-label">Wymiary kartonu:</span>
+                <span class="config-value">{{ project.configuration.packaging_size }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.packaging_weight_limit %}
+            <div class="config-item">
+                <span class="config-label">Max waga:</span>
+                <span class="config-value">{{ project.configuration.packaging_weight_limit }} kg</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+        
+        <!-- 13. ZESTAWIENIE KOLORÓW -->
+        {% if project.configuration.metal_colors or project.configuration.wood_colors or project.configuration.plastic_colors or project.configuration.fabric_colors %}
+        <div class="config-category">13. Zestawienie kolorów</div>
+        <div class="config-items">
+            {% if project.configuration.metal_colors %}
+            <div class="config-item">
+                <span class="config-label">Kolory metalu:</span>
+                <span class="config-value">{{ project.configuration.metal_colors }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.wood_colors %}
+            <div class="config-item">
+                <span class="config-label">Kolory drewna:</span>
+                <span class="config-value">{{ project.configuration.wood_colors }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.plastic_colors %}
+            <div class="config-item">
+                <span class="config-label">Kolory plastiku:</span>
+                <span class="config-value">{{ project.configuration.plastic_colors }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.fabric_colors %}
+            <div class="config-item">
+                <span class="config-label">Kolory tkanin:</span>
+                <span class="config-value">{{ project.configuration.fabric_colors }}</span>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
+    
+    <!-- Specyfikacja części (jeśli istnieje) -->
+    {% if project.configuration and project.configuration.manual_parts_specification %}
+    <div class="specification-box">
+        <h3>Specyfikacja części</h3>
+        {% set spec_lines = project.configuration.manual_parts_specification.split('\n') %}
+        {% for line in spec_lines %}
+            {% if line.strip() %}
+            <div class="specification-item">• {{ line.strip() }}</div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% endif %}
+    
+    <!-- Lista części do produkcji -->
+    <div class="page-break"></div>
+    <h2>Części do produkcji</h2>
+    
+    {% set parts_by_element = {} %}
+    
+    <!-- Grupowanie części standardowych -->
+    {% for project_part in project.parts %}
+        {% if project_part.status not in ['submitted', 'rejected'] %}
+            {% set element = 'inne' %}
+            {% if project_part.part.category %}
+                {% set element = project_part.part.category.name|lower|replace(' ', '_') %}
+            {% endif %}
+            {% if element not in parts_by_element %}
+                {% set _ = parts_by_element.update({element: []}) %}
+            {% endif %}
+            {% set _ = parts_by_element[element].append({'type': 'standard', 'data': project_part}) %}
+        {% endif %}
+    {% endfor %}
+    
+    <!-- Grupowanie części ręcznych -->
+    {% for part in project.manual_parts %}
+        {% if part.status not in ['submitted', 'rejected'] %}
+            {% set element = part.element|default('inne') %}
+            {% if element not in parts_by_element %}
+                {% set _ = parts_by_element.update({element: []}) %}
+            {% endif %}
+            {% set _ = parts_by_element[element].append({'type': 'manual', 'data': part}) %}
+        {% endif %}
+    {% endfor %}
+    
+    <!-- Wyświetlanie części pogrupowanych po elementach -->
+    {% for element_key, parts in parts_by_element.items() %}
+    <div class="category-header {{ element_key }}-border">
+        {{ {'stopa': 'Stopa', 'noga': 'Noga', 'stelaz': 'Stelaż', 'boczek': 'Boczek', 
+           'podlokietnik': 'Podłokietnik', 'siedzisko': 'Siedzisko', 'oparcie': 'Oparcie',
+           'tkanina': 'Tkanina', 'akcesoria': 'Akcesoria', 'inne': 'Inne'}.get(element_key, element_key|capitalize) }}
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Część</th>
+                <th>Dostawca</th>
+                <th class="text-center">Wymagane</th>
+                <th class="text-center">Zamówione</th>
+                <th class="text-center">Otrzymane</th>
+                <th class="text-center">Status</th>
+                <th class="text-center">Postęp</th>
+                {% if show_prices %}
+                <th class="text-right">Cena jedn.</th>
+                <th class="text-right">Wartość</th>
+                {% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% set element_total = namespace(value=0, parts_count=0, parts_ordered=0, parts_received=0) %}
+            {% for part_info in parts %}
+                {% set part = part_info.data %}
+                {% set is_manual = part_info.type == 'manual' %}
+                {% set element_total.parts_count = element_total.parts_count + 1 %}
+                {% if part.status == 'ordered' %}
+                    {% set element_total.parts_ordered = element_total.parts_ordered + 1 %}
+                {% elif part.status == 'received' %}
+                    {% set element_total.parts_received = element_total.parts_received + 1 %}
+                {% endif %}
+            <tr>
+                <td>
+                    {{ part.part_name if is_manual else part.part.name }}
+                    {% if is_manual %}
+                    <span class="badge badge-secondary" style="font-size: 7pt;">R</span>
+                    {% endif %}
+                </td>
+                <td>{{ part.supplier_name if is_manual else (part.supplier.name if part.supplier else 'Brak') }}</td>
+                <td class="text-center">{{ part.required_quantity }}</td>
+                <td class="text-center">{{ part.ordered_quantity|default(0) }}</td>
+                <td class="text-center">{{ part.received_quantity }}</td>
+                <td class="text-center">
+                    <span class="badge badge-{{ 'success' if part.status == 'received' else 'warning' if part.status == 'ordered' else 'secondary' }}">
+                        {{ part.get_status_display() }}
+                    </span>
+                </td>
+                <td class="text-center">
+                    {% set completion = (part.received_quantity / part.required_quantity * 100)|int if part.required_quantity > 0 else 0 %}
+                    <div class="progress-bar" style="display: inline-block; width: 60px;">
+                        <div class="progress-fill {{ 'warning' if completion < 100 else '' }}" style="width: {{ completion }}%;">
+                            {{ completion }}%
+                        </div>
+                    </div>
+                </td>
+                {% if show_prices %}
+                    {% if is_manual %}
+                        {% if part.unit_price %}
+                            {% set total_cost = part.unit_price * part.required_quantity %}
+                            {% set element_total.value = element_total.value + total_cost %}
+                            <td class="text-right">{{ "%.2f"|format(part.unit_price) }} PLN</td>
+                            <td class="text-right">{{ "%.2f"|format(total_cost) }} PLN</td>
+                        {% else %}
+                            <td class="text-right">-</td>
+                            <td class="text-right">-</td>
+                        {% endif %}
+                    {% else %}
+                        {% set price = part.get_price() %}
+                        {% if price %}
+                            {% set total_cost = price * part.required_quantity %}
+                            {% set element_total.value = element_total.value + total_cost %}
+                            <td class="text-right">{{ "%.2f"|format(price) }} PLN</td>
+                            <td class="text-right">{{ "%.2f"|format(total_cost) }} PLN</td>
+                        {% else %}
+                            <td class="text-right">-</td>
+                            <td class="text-right">-</td>
+                        {% endif %}
+                    {% endif %}
+                {% endif %}
+            </tr>
+            {% endfor %}
+            <tr style="font-weight: bold; background-color: #f0f0f0;">
+                <td colspan="2">Podsumowanie kategorii</td>
+                <td colspan="5" class="text-center">
+                    Części: {{ element_total.parts_count }} | 
+                    Zamówione: {{ element_total.parts_ordered }} | 
+                    Otrzymane: {{ element_total.parts_received }}
+                </td>
+                {% if show_prices and element_total.value > 0 %}
+                <td class="text-right" colspan="2">{{ "%.2f"|format(element_total.value) }} PLN</td>
+                {% elif show_prices %}
+                <td colspan="2"></td>
+                {% endif %}
+            </tr>
+        </tbody>
+    </table>
+    {% endfor %}
+    
+    <!-- Podsumowanie części -->
+    <div class="parts-summary">
+        <h3>Podsumowanie części</h3>
+        <div class="summary-grid">
+            <div class="summary-item">
+                <span class="summary-label">Łączna liczba części:</span>
+                <span class="summary-value">
+                    {% set total_parts = namespace(count=0) %}
+                    {% for part in project.parts %}
+                        {% if part.status not in ['submitted', 'rejected'] %}
+                            {% set total_parts.count = total_parts.count + 1 %}
+                        {% endif %}
+                    {% endfor %}
+                    {% for part in project.manual_parts %}
+                        {% if part.status not in ['submitted', 'rejected'] %}
+                            {% set total_parts.count = total_parts.count + 1 %}
+                        {% endif %}
+                    {% endfor %}
+                    {{ total_parts.count }}
+                </span>
+            </div>
+            <div class="summary-item">
+                <span class="summary-label">Części zamówione:</span>
+                <span class="summary-value">
+                    {{ project.parts.filter_by(status='ordered').count() + project.manual_parts.filter_by(status='ordered').count() }}
+                </span>
+            </div>
+            <div class="summary-item">
+                <span class="summary-label">Części otrzymane:</span>
+                <span class="summary-value">
+                    {{ project.parts.filter_by(status='received').count() + project.manual_parts.filter_by(status='received').count() }}
+                </span>
+            </div>
+            <div class="summary-item">
+                <span class="summary-label">Postęp zamawiania:</span>
+                <span class="summary-value">{{ project.ordering_percentage() }}%</span>
+            </div>
+            <div class="summary-item">
+                <span class="summary-label">Postęp otrzymywania:</span>
+                <span class="summary-value">{{ project.completion_percentage() }}%</span>
+            </div>
+            {% if show_prices %}
+            <div class="summary-item">
+                <span class="summary-label">Całkowity koszt części:</span>
+                <span class="summary-value">{{ "%.2f"|format(project.calculate_total_cost()) }} PLN</span>
+            </div>
+            {% endif %}
+        </div>
+        
+        {% if show_prices and project.project_value %}
+        <div style="margin-top: 15px; padding-top: 15px; border-top: 2px solid #1a237e;">
+            <div class="summary-item">
+                <span class="summary-label">Wartość projektu:</span>
+                <span class="summary-value">{{ "%.2f"|format(project.project_value) }} PLN</span>
+            </div>
+            {% set profit = project.project_value - project.calculate_total_cost() %}
+            {% set margin = (profit / project.project_value * 100) if project.project_value > 0 else 0 %}
+            <div class="summary-item">
+                <span class="summary-label">Przewidywany zysk:</span>
+                <span class="summary-value">{{ "%.2f"|format(profit) }} PLN ({{ "%.1f"|format(margin) }}%)</span>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+    
+    <!-- Stopka -->
+    <div class="footer">
+        <p>Wygenerowano: {{ now.strftime('%d.%m.%Y %H:%M') }} przez {{ current_user.username }}</p>
+        <p>&copy; {{ now.year }} System Zarządzania Produkcją</p>
+    </div>
+</body>
+</html>

@@ -1,0 +1,338 @@
+{% extends "layout.html" %}
+
+{% block title %}Planowanie Terminów Produkcji{% endblock %}
+
+{% block styles %}
+<style>
+    .stats-card {
+        transition: all 0.3s ease;
+        border: none;
+        box-shadow: 0 0.125rem 0.25rem rgba(0,0,0,0.075);
+    }
+    
+    .stats-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 0.5rem 1rem rgba(0,0,0,0.15);
+    }
+    
+    .timeline-item {
+        border-left: 3px solid #007bff;
+        transition: all 0.3s ease;
+    }
+    
+    .timeline-item:hover {
+        background-color: #f8f9fa;
+        border-left-width: 5px;
+    }
+    
+    .progress-stacked {
+        height: 30px;
+        background-color: #e9ecef;
+    }
+    
+    .stage-label {
+        font-size: 0.7rem;
+        font-weight: bold;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- Nagłówek -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2><i class="fas fa-calendar-alt me-2"></i>Planowanie Terminów Produkcji</h2>
+        <div class="btn-group">
+            <a href="{{ url_for('timeline.calendar_view') }}" class="btn btn-primary">
+                <i class="fas fa-calendar me-2"></i>Kalendarz
+            </a>
+            <a href="{{ url_for('timeline.gantt_view') }}" class="btn btn-info">
+                <i class="fas fa-chart-gantt me-2"></i>Wykres Gantta
+            </a>
+            <a href="{{ url_for('timeline.workload_view') }}" class="btn btn-warning">
+                <i class="fas fa-users me-2"></i>Obciążenie
+            </a>
+            <a href="{{ url_for('timeline.reports') }}" class="btn btn-success">
+                <i class="fas fa-chart-line me-2"></i>Raporty
+            </a>
+            {% if current_user.is_administrator() %}
+            <a href="{{ url_for('timeline.templates_list') }}" class="btn btn-secondary">
+                <i class="fas fa-cog me-2"></i>Szablony
+            </a>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Statystyki -->
+    <div class="row mb-4">
+        <div class="col-md-3">
+            <div class="card stats-card border-primary">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Aktywne harmonogramy</h6>
+                            <h2 class="mb-0 text-primary">{{ stats.total_active }}</h2>
+                        </div>
+                        <i class="fas fa-calendar-check fa-2x text-primary opacity-25"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card border-info">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">W realizacji</h6>
+                            <h2 class="mb-0 text-info">{{ stats.in_progress }}</h2>
+                        </div>
+                        <i class="fas fa-spinner fa-2x text-info opacity-25"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card border-danger">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Opóźnione</h6>
+                            <h2 class="mb-0 text-danger">{{ stats.delayed }}</h2>
+                        </div>
+                        <i class="fas fa-exclamation-triangle fa-2x text-danger opacity-25"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card stats-card border-success">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h6 class="text-muted mb-1">Ukończone w tym miesiącu</h6>
+                            <h2 class="mb-0 text-success">{{ stats.completed_this_month }}</h2>
+                        </div>
+                        <i class="fas fa-check-circle fa-2x text-success opacity-25"></i>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Alerty o opóźnieniach -->
+    {% if delayed_schedules %}
+    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+        <h5 class="alert-heading">
+            <i class="fas fa-exclamation-triangle me-2"></i>Uwaga! Wykryto opóźnienia
+        </h5>
+        <p>Następujące projekty mają opóźnienia w harmonogramie:</p>
+        <ul class="mb-0">
+            {% for item in delayed_schedules %}
+            <li>
+                <strong>
+                    <a href="{{ url_for('timeline.project_schedule', project_id=item.schedule.project.id) }}" class="text-danger">
+                        {{ item.schedule.project.project_code or 'P%04d'|format(item.schedule.project.id) }} - 
+                        {{ item.schedule.project.name }}
+                    </a>
+                </strong>
+                <ul>
+                    {% for delay in item.delays %}
+                    <li>
+                        {{ delay.stage.get_display_name() }} - 
+                        <span class="badge bg-danger">{{ delay.days_delayed }} dni opóźnienia</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+            </li>
+            {% endfor %}
+        </ul>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <!-- Projekty bez harmonogramu -->
+    <div class="card mb-4">
+        <div class="card-header bg-warning text-dark">
+            <h5 class="mb-0">
+                <i class="fas fa-clock me-2"></i>Projekty oczekujące na zaplanowanie 
+                ({{ projects_without_schedule|length }})
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if projects_without_schedule %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>Kod projektu</th>
+                            <th>Nazwa</th>
+                            <th>Klient</th>
+                            <th>Model</th>
+                            <th>Ilość</th>
+                            <th>Termin dostawy</th>
+                            <th>Dni do terminu</th>
+                            <th>Akcje</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for project in projects_without_schedule %}
+                        {% set days_diff = (project.deadline - datetime.now().date()).days %}
+                        <tr class="{% if days_diff < 0 %}table-danger{% elif days_diff < 14 %}table-warning{% endif %}">
+                            <td>
+                                <a href="{{ url_for('production.card', project_id=project.id) }}">
+                                    {{ project.project_code or 'P%04d'|format(project.id) }}
+                                </a>
+                            </td>
+                            <td>{{ project.name }}</td>
+                            <td>{{ project.client_name or '-' }}</td>
+                            <td>
+                                {% if project.model %}
+                                    {{ project.model.name }}
+                                {% else %}
+                                    <span class="text-danger">Brak modelu</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if project.quantity %}
+                                    {{ project.quantity }} szt.
+                                {% else %}
+                                    1os: {{ project.quantity_1person or 0 }}<br>
+                                    2os: {{ project.quantity_2person or 0 }}<br>
+                                    Str: {{ project.quantity_straponteny or 0 }}
+                                {% endif %}
+                            </td>
+                            <td>{{ project.deadline.strftime('%d.%m.%Y') }}</td>
+                            <td>
+                                {% if days_diff < 0 %}
+                                <span class="badge bg-danger">{{ -days_diff }} dni po terminie</span>
+                                {% else %}
+                                <span class="badge bg-{% if days_diff < 7 %}danger{% elif days_diff < 14 %}warning{% else %}success{% endif %}">
+                                    {{ days_diff }} dni
+                                </span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if project.model %}
+                                <a href="{{ url_for('timeline.project_schedule', project_id=project.id) }}" 
+                                   class="btn btn-sm btn-success">
+                                    <i class="fas fa-calendar-plus me-1"></i>Zaplanuj
+                                </a>
+                                {% else %}
+                                <span class="text-muted" data-bs-toggle="tooltip" 
+                                      title="Projekt musi mieć przypisany model">
+                                    <i class="fas fa-ban"></i>
+                                </span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Wszystkie zatwierdzone projekty mają przypisane harmonogramy.</p>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Aktywne harmonogramy -->
+    <div class="card">
+        <div class="card-header bg-primary text-white">
+            <h5 class="mb-0">
+                <i class="fas fa-tasks me-2"></i>Aktywne harmonogramy
+            </h5>
+        </div>
+        <div class="card-body">
+            {% if active_schedules %}
+            <div class="timeline-container">
+                {% for schedule in active_schedules %}
+                <div class="timeline-item mb-4 p-3 border rounded">
+                    <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div>
+                            <h6 class="mb-0">
+                                <a href="{{ url_for('timeline.project_schedule', project_id=schedule.project_id) }}" 
+                                   class="text-decoration-none">
+                                    {{ schedule.project.project_code or 'P%04d'|format(schedule.project.id) }} - 
+                                    {{ schedule.project.name }}
+                                </a>
+                            </h6>
+                            <small class="text-muted">
+                                Klient: {{ schedule.project.client_name or 'Nieznany' }} | 
+                                Model: {{ schedule.project.model.name if schedule.project.model else 'Brak' }}
+                            </small>
+                        </div>
+                        <span class="badge bg-{{ 'success' if schedule.status == 'completed' else 'primary' if schedule.status == 'in_progress' else 'warning' }}">
+                            {{ schedule.status|replace('_', ' ')|title }}
+                        </span>
+                    </div>
+                    
+                    <div class="mb-2">
+                        <small class="text-muted">
+                            <i class="fas fa-calendar-alt me-1"></i>
+                            {{ schedule.start_date.strftime('%d.%m.%Y') }} - {{ schedule.end_date.strftime('%d.%m.%Y') }}
+                            ({{ (schedule.end_date - schedule.start_date).days + 1 }} dni)
+                            | Termin dostawy: {{ schedule.project.deadline.strftime('%d.%m.%Y') }}
+                            {% set days_to_deadline = (schedule.project.deadline - schedule.end_date).days %}
+                            {% if days_to_deadline < 0 %}
+                                <span class="text-danger">({{ -days_to_deadline }} dni po terminie)</span>
+                            {% elif days_to_deadline == 0 %}
+                                <span class="text-warning">(dokładnie w terminie)</span>
+                            {% else %}
+                                <span class="text-success">({{ days_to_deadline }} dni zapasu)</span>
+                            {% endif %}
+                        </small>
+                    </div>
+                    
+                    <div class="progress progress-stacked mb-2">
+                        {% for stage in schedule.stages %}
+                        {% set stage_width = (stage.duration_days|float / schedule.stages|sum(attribute='duration_days')|float * 100)|int %}
+                        <div class="progress-bar bg-{{ 'success' if stage.status == 'completed' else 'warning' if stage.status == 'in_progress' else 'danger' if stage.status == 'delayed' else 'info' }}"
+                             style="width: {{ stage_width }}%"
+                             data-bs-toggle="tooltip"
+                             data-bs-placement="top"
+                             title="{{ stage.get_display_name() }}: {{ stage.planned_start.strftime('%d.%m') }} - {{ stage.planned_end.strftime('%d.%m') }} ({{ stage.get_progress_percentage() }}%)">
+                            <span class="stage-label">{{ stage.stage_name[:3]|upper }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="d-flex justify-content-between align-items-center">
+                        <small class="text-muted">
+                            Postęp całkowity: <strong>{{ schedule.get_progress_percentage() }}%</strong>
+                        </small>
+                        <div>
+                            <a href="{{ url_for('production.card', project_id=schedule.project_id) }}" 
+                               class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-clipboard-list"></i> Karta produkcji
+                            </a>
+                            <a href="{{ url_for('timeline.project_schedule', project_id=schedule.project_id) }}" 
+                               class="btn btn-sm btn-outline-info">
+                                <i class="fas fa-calendar-check"></i> Szczegóły
+                            </a>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <p class="text-muted mb-0">Brak aktywnych harmonogramów.</p>
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Inicjalizacja tooltipów
+var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'))
+var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+    return new bootstrap.Tooltip(tooltipTriggerEl)
+});
+
+// Auto-odświeżanie co 5 minut
+setTimeout(function() {
+    location.reload();
+}, 300000);
+</script>
+{% endblock %}

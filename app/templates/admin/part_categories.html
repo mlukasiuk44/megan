@@ -1,0 +1,193 @@
+{% extends "layout.html" %}
+
+{% block title %}Kategorie Części{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Kategorie Części</h1>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#createModal">
+        <i class="fas fa-plus me-1"></i> Nowa Kategoria
+    </button>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Lista Kategorii</h5>
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-striped table-hover">
+                <thead>
+                    <tr>
+                        <th scope="col">ID</th>
+                        <th scope="col">Nazwa</th>
+                        <th scope="col">Opis</th>
+                        <th scope="col">Liczba Części</th>
+                        <th scope="col">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for category in categories %}
+                    <tr>
+                        <td>{{ category.id }}</td>
+                        <td>{{ category.name }}</td>
+                        <td>-</td>
+                        <td>{{ category.parts.count() }}</td>
+                        <td>
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary edit-btn" 
+                                        data-bs-toggle="modal" data-bs-target="#editModal"
+                                        data-id="{{ category.id }}" 
+                                        data-name="{{ category.name }}"
+                                        data-description="{{ category.description }}">
+                                    <i class="fas fa-edit"></i>
+                                </button>
+                                <button type="button" class="btn btn-outline-danger" 
+                                        data-bs-toggle="modal" data-bs-target="#deleteModal"
+                                        data-id="{{ category.id }}" 
+                                        data-name="{{ category.name }}"
+                                        data-parts="{{ category.parts.count() }}">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal tworzenia -->
+<div class="modal fade" id="createModal" tabindex="-1" aria-labelledby="createModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="createModalLabel">Utwórz Nową Kategorię</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <form method="POST" action="{{ url_for('admin.part_category_create') }}">
+                <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Nazwa</label>
+                        <input type="text" class="form-control" id="name" name="name" required>
+                        <div class="invalid-feedback" id="name-error"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">Zapisz</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal edycji -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="editModalLabel">Edytuj Kategorię</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <form id="editForm" method="POST" action="">
+                <div class="modal-body">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="_method" value="PUT">
+                    
+                    <div class="mb-3">
+                        <label for="edit-name" class="form-label">Nazwa</label>
+                        <input type="text" class="form-control" id="edit-name" name="name" required>
+                        <div class="invalid-feedback" id="edit-name-error"></div>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label for="edit-description" class="form-label">Opis</label>
+                        <textarea class="form-control" id="edit-description" name="description" rows="3" disabled></textarea>
+                        <div class="form-text">Opis nie jest dostępny w tej wersji.</div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                    <button type="submit" class="btn btn-primary">Zapisz zmiany</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal usuwania -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="deleteModalLabel">Potwierdź usunięcie</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+            </div>
+            <div class="modal-body">
+                <p>Czy na pewno chcesz usunąć kategorię "<span id="category-name"></span>"?</p>
+                <div id="category-warning" class="alert alert-danger d-none">
+                    <i class="fas fa-exclamation-triangle me-2"></i> Uwaga: Ta kategoria zawiera <span id="parts-count"></span> części. Usunięcie kategorii spowoduje również usunięcie wszystkich powiązanych części.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <form id="deleteForm" method="POST" action="">
+                    <input type="hidden" name="_method" value="DELETE">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Usuń</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Obsługa modalu edycji
+        const editModal = document.getElementById('editModal');
+        if (editModal) {
+            editModal.addEventListener('show.bs.modal', function(event) {
+                const button = event.relatedTarget;
+                const id = button.getAttribute('data-id');
+                const name = button.getAttribute('data-name');
+                const description = button.getAttribute('data-description');
+                
+                document.getElementById('edit-name').value = name;
+                document.getElementById('editForm').action = "/admin/part-categories/update/" + id;
+            });
+        }
+        
+        // Obsługa modalu usuwania
+        const deleteModal = document.getElementById('deleteModal');
+        if (deleteModal) {
+            deleteModal.addEventListener('show.bs.modal', function(event) {
+                const button = event.relatedTarget;
+                const id = button.getAttribute('data-id');
+                const name = button.getAttribute('data-name');
+                const partsCount = button.getAttribute('data-parts');
+                
+                document.getElementById('category-name').textContent = name;
+                document.getElementById('deleteForm').action = "/admin/part-categories/delete/" + id;
+                
+                // Pokazanie ostrzeżenia, jeśli kategoria zawiera części
+                const warningElement = document.getElementById('category-warning');
+                const partsCountElement = document.getElementById('parts-count');
+                
+                if (parseInt(partsCount) > 0) {
+                    warningElement.classList.remove('d-none');
+                    partsCountElement.textContent = partsCount;
+                } else {
+                    warningElement.classList.add('d-none');
+                }
+            });
+        }
+    });
+</script>
+{% endblock %}

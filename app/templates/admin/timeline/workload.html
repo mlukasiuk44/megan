@@ -1,0 +1,228 @@
+{% extends "layout.html" %}
+
+{% block title %}Obciążenie Zespołów{% endblock %}
+
+{% block styles %}
+<style>
+    .calendar-container {
+        background: white;
+        border-radius: 10px;
+        padding: 20px;
+        box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    
+    .calendar-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+        padding: 15px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 8px;
+    }
+    
+    .calendar-nav {
+        display: flex;
+        gap: 10px;
+    }
+    
+    .calendar-table {
+        width: 100%;
+        border-collapse: separate;
+        border-spacing: 5px;
+    }
+    
+    .calendar-table th {
+        background: #f8f9fa;
+        padding: 10px;
+        text-align: center;
+        font-weight: 600;
+        color: #495057;
+    }
+    
+    .calendar-day {
+        border: 1px solid #dee2e6;
+        padding: 5px;
+        min-height: 120px;
+        vertical-align: top;
+        background: white;
+        position: relative;
+        transition: all 0.3s ease;
+    }
+    
+    .calendar-day:hover {
+        background: #f8f9fa;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    
+    .calendar-day.today {
+        background: #fff3cd;
+        border: 2px solid #ffc107;
+    }
+    
+    .calendar-day.weekend {
+        background: #f8f9fa;
+    }
+    
+    .calendar-day.other-month {
+        background: #f5f5f5;
+        opacity: 0.6;
+    }
+    
+    .calendar-day.other-month .day-number {
+        color: #adb5bd;
+    }
+    
+    .day-number {
+        font-weight: bold;
+        margin-bottom: 5px;
+        color: #495057;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .day-month-label {
+        font-size: 9px;
+        color: #6c757d;
+        font-weight: normal;
+    }
+    
+    .assignment-item {
+        margin: 2px 0;
+        padding: 3px 5px;
+        border-radius: 3px;
+        font-size: 11px;
+        color: white;
+        cursor: pointer;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+    
+    .assignment-item:hover {
+        opacity: 0.9;
+        transform: translateX(2px);
+    }
+    
+    .teams-legend {
+        margin-top: 20px;
+        padding: 15px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .team-legend-item {
+        display: inline-block;
+        margin: 5px 10px;
+        padding: 5px 10px;
+        border-radius: 4px;
+        color: white;
+        font-size: 14px;
+    }
+    
+    .empty-day {
+        color: #6c757d;
+        font-style: italic;
+        font-size: 12px;
+        text-align: center;
+        margin-top: 20px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Obciążenie Zespołów Montażowych</h1>
+        <div>
+            <a href="{{ url_for('teams.teams_list') }}" class="btn btn-outline-primary">
+                <i class="fas fa-users"></i> Zarządzaj Ekipami
+            </a>
+        </div>
+    </div>
+    
+    <!-- Kalendarz -->
+    <div class="calendar-container">
+        <div class="calendar-header">
+            <h4 class="mb-0">{{ month_name }} {{ year }}</h4>
+            <div class="calendar-nav">
+                <a href="{{ url_for('teams.workload', year=prev_year, month=prev_month) }}" 
+                   class="btn btn-light btn-sm">
+                    <i class="fas fa-chevron-left"></i> Poprzedni
+                </a>
+                <a href="{{ url_for('teams.workload') }}" 
+                   class="btn btn-light btn-sm">
+                    Dziś
+                </a>
+                <a href="{{ url_for('teams.workload', year=next_year, month=next_month) }}" 
+                   class="btn btn-light btn-sm">
+                    Następny <i class="fas fa-chevron-right"></i>
+                </a>
+            </div>
+        </div>
+        
+        <table class="calendar-table">
+    <thead>
+        <tr>
+            <th>Poniedziałek</th>
+            <th>Wtorek</th>
+            <th>Środa</th>
+            <th>Czwartek</th>
+            <th>Piątek</th>
+            <th style="color: #dc3545;">Sobota</th>
+            <th style="color: #dc3545;">Niedziela</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for week in calendar_data %}
+        <tr>
+            {% for day in week %}
+                {% if day %}
+                <td class="calendar-day {% if day.is_today %}today{% endif %} {% if day.is_weekend %}weekend{% endif %}">
+                    <div class="day-number">{{ day.day }}</div>
+                    {% if day.assignments %}
+                        {% for assignment in day.assignments %}
+                        <div class="assignment-item" 
+                             style="background-color: {{ assignment.team_color }};"
+                             title="{{ assignment.team }} - {{ assignment.project }} ({{ assignment.location or 'Brak lokalizacji' }})"
+                             onclick="window.location.href='/projects/{{ assignment.project_id }}'">
+                            <strong>{{ assignment.team[:10] }}</strong>: {{ assignment.project[:20] }}
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        {% if not day.is_weekend %}
+                        <div class="empty-day">Wolne</div>
+                        {% endif %}
+                    {% endif %}
+                </td>
+                {% else %}
+                <td class="calendar-day" style="background: #f5f5f5;"></td>
+                {% endif %}
+            {% endfor %}
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+    </div>
+    
+    <!-- Legenda ekip -->
+    <div class="teams-legend">
+        <h5>Ekipy montażowe:</h5>
+        {% for team in teams %}
+        <span class="team-legend-item" style="background-color: {{ team.color }};">
+            {{ team.name }} ({{ team.team_size }} osób)
+        </span>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function showProjectDetails(projectId) {
+    window.location.href = `/projects/${projectId}`;
+}
+</script>
+{% endblock %}

@@ -1,0 +1,182 @@
+{% extends "layout.html" %}
+
+{% block title %}Edycja projektu - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Edycja projektu: {{ project.name }}</h1>
+    <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do projektu
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Szczegóły projektu</h5>
+    </div>
+    <div class="card-body">
+        <form method="POST" enctype="multipart/form-data">
+            {{ form.hidden_tag() }}
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.name.label(class="form-label") }}
+                    {{ form.name(class="form-control") }}
+                    {% for error in form.name.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.model_id.label(class="form-label") }}
+                    {{ form.model_id(class="form-select") }}
+                    {% for error in form.model_id.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+            </div>
+            
+            <div class="row">
+                <div class="col-md-3 mb-3">
+                    {{ form.quantity.label(class="form-label") }}
+                    {{ form.quantity(class="form-control", type="number", min="1") }}
+                    {% for error in form.quantity.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Liczba foteli do wyprodukowania</div>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    {{ form.rows.label(class="form-label") }}
+                    {{ form.rows(class="form-control", type="number", min="1") }}
+                    {% for error in form.rows.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Liczba rzędów do kalkulacji nóg</div>
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    {{ form.deadline.label(class="form-label") }}
+                    {{ form.deadline(class="form-control datepicker") }}
+                    {% for error in form.deadline.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                </div>
+                
+                <div class="col-md-3 mb-3">
+                    {{ form.priority.label(class="form-label") }}
+                    {{ form.priority(class="form-select") }}
+                    {% for error in form.priority.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Ustaw priorytet realizacji projektu</div>
+                </div>
+            </div>
+            
+            <div class="mb-3 form-check">
+                {{ form.assembly_required(class="form-check-input") }}
+                {{ form.assembly_required.label(class="form-check-label") }}
+            </div>
+            
+            <div class="row">
+                <div class="col-md-6 mb-3">
+                    {{ form.image.label(class="form-label") }}
+                    {{ form.image(class="form-control") }}
+                    {% for error in form.image.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Obsługiwane formaty: JPG, PNG (maks. 5MB)</div>
+                    
+                    {% if project.image_path %}
+                    <div class="mt-2">
+                        <p>Aktualne zdjęcie:</p>
+                        <img src="{{ url_for('static', filename='uploads/models/' + project.image_path) }}" 
+                             class="img-thumbnail" style="max-height: 100px;" alt="{{ project.name }}">
+                    </div>
+                    {% endif %}
+                </div>
+                
+                <div class="col-md-6 mb-3">
+                    {{ form.hall_plan.label(class="form-label") }}
+                    {{ form.hall_plan(class="form-control") }}
+                    {% for error in form.hall_plan.errors %}
+                        <div class="text-danger">{{ error }}</div>
+                    {% endfor %}
+                    <div class="form-text">Tylko format PDF (maks. 5MB)</div>
+                    
+                    {% if project.hall_plan_path %}
+                    <div class="mt-2">
+                        <p>Aktualny plan sali:</p>
+                        <a href="{{ url_for('static', filename='uploads/hall_plans/' + project.hall_plan_path) }}" 
+                           class="btn btn-sm btn-outline-primary" target="_blank">
+                            <i class="fas fa-file-pdf me-1"></i> Wyświetl plan sali
+                        </a>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle me-2"></i> Edycja projektu wymaga ponownego zatwierdzenia przez administratora. Projekt zostanie oznaczony jako "Oczekujący na zatwierdzenie".
+            </div>
+            
+            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-secondary">Anuluj</a>
+                {{ form.submit(class="btn btn-primary") }}
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if current_user.is_administrator() or project.created_by == current_user.id %}
+<div class="card mt-4">
+    <div class="card-header bg-danger text-white">
+        <h5 class="card-title mb-0">Niebezpieczna strefa</h5>
+    </div>
+    <div class="card-body">
+        <p>Usunięcie projektu jest nieodwracalne. Wszystkie dane związane z tym projektem zostaną utracone.</p>
+        <form method="POST" action="{{ url_for('project.delete', id=project.id) }}" onsubmit="return confirm('Czy na pewno chcesz usunąć ten projekt? Ta operacja jest nieodwracalna.');">
+            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                <button type="submit" class="btn btn-danger">
+                    <i class="fas fa-trash me-1"></i> Usuń projekt
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Inicjalizacja datepickera
+        flatpickr(".datepicker", {
+            dateFormat: "Y-m-d",
+            minDate: "today"
+        });
+        
+        // Obsługa zmiany modelu fotelika
+        const modelSelect = document.getElementById('model_id');
+        const quantityInput = document.getElementById('quantity');
+        const rowsInput = document.getElementById('rows');
+        
+        function updateRows() {
+            // Prosta kalkulacja: rzędy = ilość / średnia liczba krzeseł w rzędzie (domyślnie 5)
+            const quantity = parseInt(quantityInput.value) || 0;
+            if (quantity > 0) {
+                const estimatedRows = Math.ceil(quantity / 5);
+                rowsInput.value = estimatedRows;
+            }
+        }
+        
+        // Aktualizacja rzędów po zmianie ilości
+        quantityInput.addEventListener('change', updateRows);
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,367 @@
+{% extends "layout.html" %}
+
+{% block title %}Raport rentowności projektów{% endblock %}
+
+{% block styles %}
+<style>
+.report-header {
+    background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+    color: white;
+    padding: 2rem;
+    border-radius: 0.5rem;
+    margin-bottom: 2rem;
+}
+
+.summary-card {
+    background: white;
+    border: 2px solid #e9ecef;
+    border-radius: 0.5rem;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.summary-card:hover {
+    border-color: #11998e;
+    transform: translateY(-3px);
+}
+
+.summary-value {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: #11998e;
+}
+
+.profitability-table th {
+    background: #f8f9fa;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.875rem;
+}
+
+.profitability-excellent {
+    background: #d4edda;
+}
+
+.profitability-good {
+    background: #d1ecf1;
+}
+
+.profitability-low {
+    background: #fff3cd;
+}
+
+.profitability-loss {
+    background: #f8d7da;
+}
+
+.no-valuation {
+    background: #e9ecef;
+    color: #6c757d;
+}
+
+.profit-bar {
+    height: 25px;
+    background: #e9ecef;
+    border-radius: 0.25rem;
+    overflow: hidden;
+}
+
+.profit-bar-positive {
+    background: linear-gradient(90deg, #28a745 0%, #38ef7d 100%);
+}
+
+.profit-bar-negative {
+    background: linear-gradient(90deg, #dc3545 0%, #ff6b6b 100%);
+}
+
+.export-buttons {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.alert-insight {
+    background: #e7f3ff;
+    border-left: 4px solid #0066cc;
+    padding: 1rem;
+}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="report-header">
+    <h1 class="h2 mb-3">Raport rentowności projektów</h1>
+    <p class="mb-0">Analiza finansowa {{ summary_stats.total_projects }} projektów</p>
+</div>
+
+<!-- Statystyki zbiorcze -->
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="summary-value">{{ "{:,.0f}".format(summary_stats.total_revenue) }}</div>
+            <div class="text-muted">Łączny przychód (PLN)</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="summary-value">{{ "{:,.0f}".format(summary_stats.total_costs) }}</div>
+            <div class="text-muted">Łączne koszty (PLN)</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="summary-value {% if summary_stats.total_profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                {{ "{:,.0f}".format(summary_stats.total_profit) }}
+            </div>
+            <div class="text-muted">Łączny zysk (PLN)</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="summary-card">
+            <div class="summary-value">{{ "{:.1f}".format(summary_stats.avg_margin) }}%</div>
+            <div class="text-muted">Średnia marża</div>
+        </div>
+    </div>
+</div>
+
+<!-- Wykresy -->
+<div class="row mb-4">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Rozkład projektów według rentowności</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="profitabilityChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Top 5 najbardziej rentownych projektów</h5>
+            </div>
+            <div class="card-body">
+                <canvas id="topProjectsChart" height="300"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Alert z wnioskami -->
+<div class="alert-insight mb-4">
+    <h5 class="alert-heading">Kluczowe wnioski:</h5>
+    <ul class="mb-0">
+        <li>{{ summary_stats.valued_projects }} z {{ summary_stats.total_projects }} projektów ma ustaloną wycenę 
+            ({{ "{:.0f}".format(summary_stats.valued_projects / summary_stats.total_projects * 100) }}%)</li>
+        <li>{{ summary_stats.profitable_projects }} projektów jest rentownych 
+            ({{ "{:.0f}".format(summary_stats.profitable_projects / summary_stats.valued_projects * 100 if summary_stats.valued_projects > 0 else 0) }}% wycenionych)</li>
+        <li>Średnia marża {{ "{:.1f}".format(summary_stats.avg_margin) }}% 
+            {% if summary_stats.avg_margin >= 20 %}jest zadowalająca{% elif summary_stats.avg_margin >= 10 %}wymaga uwagi{% else %}jest zbyt niska{% endif %}</li>
+    </ul>
+</div>
+
+<!-- Przyciski eksportu -->
+<div class="export-buttons mb-3">
+    <button class="btn btn-success" onclick="exportToExcel()">
+        <i class="fas fa-file-excel me-1"></i> Eksportuj do Excel
+    </button>
+    <button class="btn btn-danger" onclick="exportToPDF()">
+        <i class="fas fa-file-pdf me-1"></i> Eksportuj do PDF
+    </button>
+    <button class="btn btn-primary" onclick="window.print()">
+        <i class="fas fa-print me-1"></i> Drukuj
+    </button>
+</div>
+
+<!-- Tabela projektów -->
+<div class="card">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover profitability-table mb-0">
+                <thead>
+                    <tr>
+                        <th>Projekt</th>
+                        <th>Status</th>
+                        <th class="text-end">Wartość</th>
+                        <th class="text-end">Koszty</th>
+                        <th class="text-end">Zysk</th>
+                        <th class="text-center">Marża</th>
+                        <th>Rentowność</th>
+                        <th class="text-center no-print">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for data in projects_data %}
+                    <tr class="{% if not data.has_valuation %}no-valuation{% else %}profitability-{{ data.profitability.status }}{% endif %}">
+                        <td>
+                            <strong>{{ data.project.name }}</strong><br>
+                            <small class="text-muted">{{ data.project.quantity }} foteli</small>
+                        </td>
+                        <td>
+                            <span class="badge bg-secondary">{{ data.project.status }}</span>
+                        </td>
+                        <td class="text-end">
+                            {% if data.has_valuation %}
+                                {{ "{:,.2f}".format(data.project_value) }}
+                            {% else %}
+                                <span class="text-muted">Brak wyceny</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end">
+                            {% if data.has_costs %}
+                                {{ "{:,.2f}".format(data.total_cost) }}
+                            {% else %}
+                                <span class="text-muted">Brak cen</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-bold">
+                            {% if data.has_valuation and data.has_costs %}
+                                <span class="{% if data.profit >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ "{:,.2f}".format(data.profit) }}
+                                </span>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td class="text-center">
+                            {% if data.has_valuation and data.has_costs %}
+                                <div class="profit-bar">
+                                    <div class="profit-bar-positive" 
+                                         style="width: {{ data.profit_margin if data.profit_margin > 0 else 0 }}%; 
+                                                height: 100%; 
+                                                display: flex; 
+                                                align-items: center; 
+                                                justify-content: center; 
+                                                color: white; 
+                                                font-weight: 600;">
+                                        {{ "{:.1f}".format(data.profit_margin) }}%
+                                    </div>
+                                </div>
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if data.has_valuation and data.has_costs %}
+                                <span class="badge bg-{{ data.profitability.class }}">
+                                    {{ data.profitability.label }}
+                                </span>
+                            {% else %}
+                                <span class="badge bg-secondary">Brak danych</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-center no-print">
+                            <div class="btn-group btn-group-sm">
+                                {% if not data.has_valuation %}
+                                    <a href="{{ url_for('admin.project_valuation', project_id=data.project.id) }}" 
+                                       class="btn btn-warning" title="Ustal wycenę">
+                                        <i class="fas fa-tag"></i>
+                                    </a>
+                                {% endif %}
+                                {% if not data.has_costs %}
+                                    <a href="{{ url_for('admin.project_prices', project_id=data.project.id) }}" 
+                                       class="btn btn-info" title="Ustal ceny części">
+                                        <i class="fas fa-coins"></i>
+                                    </a>
+                                {% endif %}
+                                <a href="{{ url_for('admin.project_financial_analysis', project_id=data.project.id) }}" 
+                                   class="btn btn-primary" title="Analiza finansowa">
+                                    <i class="fas fa-chart-line"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Dane dla wykresów
+const projectsData = {{ projects_data | tojson }};
+
+// Wykres rozkładu rentowności
+const profitabilityCtx = document.getElementById('profitabilityChart').getContext('2d');
+const profitabilityCounts = {
+    'Bardzo dobra': projectsData.filter(p => p.profitability.status === 'excellent').length,
+    'Dobra': projectsData.filter(p => p.profitability.status === 'good').length,
+    'Niska': projectsData.filter(p => p.profitability.status === 'low').length,
+    'Strata': projectsData.filter(p => p.profitability.status === 'loss').length,
+    'Brak danych': projectsData.filter(p => !p.has_valuation || !p.has_costs).length
+};
+
+new Chart(profitabilityCtx, {
+    type: 'pie',
+    data: {
+        labels: Object.keys(profitabilityCounts),
+        datasets: [{
+            data: Object.values(profitabilityCounts),
+            backgroundColor: ['#28a745', '#17a2b8', '#ffc107', '#dc3545', '#6c757d']
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+            legend: {
+                position: 'bottom'
+            }
+        }
+    }
+});
+
+// Wykres top 5 projektów
+const topProjects = projectsData
+    .filter(p => p.has_valuation && p.has_costs && p.profit > 0)
+    .sort((a, b) => b.profit - a.profit)
+    .slice(0, 5);
+
+const topProjectsCtx = document.getElementById('topProjectsChart').getContext('2d');
+new Chart(topProjectsCtx, {
+    type: 'bar',
+    data: {
+        labels: topProjects.map(p => p.project.name.substring(0, 20) + '...'),
+        datasets: [{
+            label: 'Zysk (PLN)',
+            data: topProjects.map(p => p.profit),
+            backgroundColor: 'rgba(40, 167, 69, 0.8)',
+            borderColor: 'rgba(40, 167, 69, 1)',
+            borderWidth: 1
+        }]
+    },
+    options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: {
+            y: {
+                beginAtZero: true,
+                ticks: {
+                    callback: function(value) {
+                        return value.toLocaleString('pl-PL') + ' PLN';
+                    }
+                }
+            }
+        },
+        plugins: {
+            legend: {
+                display: false
+            }
+        }
+    }
+});
+
+function exportToExcel() {
+    alert('Funkcja eksportu do Excel będzie dostępna wkrótce');
+}
+
+function exportToPDF() {
+    alert('Funkcja eksportu do PDF będzie dostępna wkrótce');
+}
+</script>
+{% endblock %}

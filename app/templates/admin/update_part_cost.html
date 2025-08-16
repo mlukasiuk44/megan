@@ -1,0 +1,96 @@
+<!-- admin/update_part_cost.html -->
+{% extends "layout.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ title }}</h1>
+    <a href="{{ url_for('production.card', project_id=project_part.project_id) }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Szczegóły części</h5>
+            </div>
+            <div class="card-body">
+                <dl class="row">
+                    <dt class="col-sm-4">Projekt:</dt>
+                    <dd class="col-sm-8">{{ project_part.project.name }}</dd>
+                    
+                    <dt class="col-sm-4">Część:</dt>
+                    <dd class="col-sm-8">{{ project_part.part.name }}</dd>
+                    
+                    <dt class="col-sm-4">Kategoria:</dt>
+                    <dd class="col-sm-8">{{ project_part.part.category.name }}</dd>
+                    
+                    <dt class="col-sm-4">Dostawca:</dt>
+                    <dd class="col-sm-8">{{ project_part.part.supplier.name }}</dd>
+                    
+                    <dt class="col-sm-4">Wymagana ilość:</dt>
+                    <dd class="col-sm-8">{{ project_part.required_quantity }}</dd>
+                    
+                    <dt class="col-sm-4">Obecny koszt całkowity:</dt>
+                    <dd class="col-sm-8">
+                        {% set total_cost = project_part.get_total_cost() %}
+                        {% if total_cost %}
+                            {{ "%.2f"|format(total_cost) }} PLN
+                        {% else %}
+                            <span class="text-muted">Nie wprowadzono</span>
+                        {% endif %}
+                    </dd>
+                    
+                    <dt class="col-sm-4">Koszt jednostkowy:</dt>
+                    <dd class="col-sm-8">
+                        {% set unit_price = project_part.get_price() %}
+                        {% if unit_price %}
+                            {{ "%.2f"|format(unit_price) }} PLN
+                        {% else %}
+                            <span class="text-muted">-</span>
+                        {% endif %}
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Aktualizuj koszt</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.cost.label(class="form-label") }}
+                        <div class="input-group">
+                            {{ form.cost(class="form-control") }}
+                            <span class="input-group-text">PLN</span>
+                        </div>
+                        <div class="form-text">{{ form.cost.description }}</div>
+                        {% for error in form.cost.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="alert alert-info">
+                        <i class="fas fa-info-circle me-2"></i>
+                        Koszt jednostkowy zostanie automatycznie obliczony na podstawie wprowadzonego kosztu całkowitego i wymaganej ilości.
+                    </div>
+                    
+                    <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                        <a href="{{ url_for('production.card', project_id=project_part.project_id) }}" class="btn btn-outline-secondary">Anuluj</a>
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

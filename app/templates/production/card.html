@@ -1,0 +1,1721 @@
+{% extends "layout.html" %}
+
+{% block title %}Karta Produkcyjna - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+/* Główny kontener */
+.production-container {
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+/* Sekcje informacyjne */
+.info-card {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border: 1px solid #e9ecef;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+}
+
+.info-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 2px solid #f0f0f0;
+}
+
+.info-card-title {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #2c3e50;
+    display: flex;
+    align-items: center;
+}
+
+.info-card-title i {
+    margin-right: 10px;
+    color: #007bff;
+}
+
+/* Grid informacji */
+.info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 15px;
+}
+
+.info-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: #f8f9fa;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}
+
+.info-label {
+    color: #6c757d;
+    font-weight: 500;
+}
+
+.info-value {
+    color: #212529;
+    font-weight: 600;
+    text-align: right;
+}
+
+/* Specjalne karty */
+.highlight-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.highlight-card .info-item {
+    background: rgba(255,255,255,0.1);
+}
+
+.highlight-card .info-label,
+.highlight-card .info-value {
+    color: white;
+}
+
+/* Accordion dla konfiguracji */
+.config-accordion .accordion-item {
+    border: 1px solid #e9ecef;
+    margin-bottom: 10px;
+    border-radius: 8px !important;
+    overflow: hidden;
+}
+
+.config-accordion .accordion-button {
+    background: #f8f9fa;
+    font-size: 0.95rem;
+    font-weight: 600;
+    padding: 12px 15px;
+    color: #495057;
+}
+
+.config-accordion .accordion-button:not(.collapsed) {
+    background: #007bff;
+    color: white;
+}
+
+.config-accordion .accordion-body {
+    padding: 15px;
+    background: white;
+}
+
+/* Badge dla wartości nie określonych */
+.na-badge {
+    background: #6c757d;
+    color: white;
+    padding: 2px 6px;
+    border-radius: 3px;
+    font-size: 0.75rem;
+}
+
+/* Sekcja części - zintegrowana */
+.parts-section {
+    background: white;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 25px;
+    border: 2px solid #007bff;
+    box-shadow: 0 4px 12px rgba(0,123,255,0.1);
+}
+
+.parts-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 15px;
+    border-bottom: 2px solid #e9ecef;
+}
+
+.parts-title {
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #007bff;
+    display: flex;
+    align-items: center;
+}
+
+.parts-title i {
+    margin-right: 10px;
+}
+
+.parts-actions {
+    display: flex;
+    gap: 8px;
+}
+
+/* Quick add form */
+.quick-add-form {
+    background: #f0f7ff;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 20px;
+    display: none;
+}
+
+.quick-add-form.active {
+    display: block;
+}
+
+.quick-add-row {
+    display: flex;
+    gap: 10px;
+    align-items: end;
+}
+
+.quick-add-row .form-group {
+    flex: 1;
+}
+
+.quick-add-row .form-group label {
+    font-size: 0.85rem;
+    color: #6c757d;
+    margin-bottom: 4px;
+    display: block;
+}
+
+/* Lista części */
+.parts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.part-card {
+    display: flex;
+    align-items: center;
+    padding: 12px 15px;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border-left: 4px solid #6c757d;
+    transition: all 0.2s ease;
+}
+
+.part-card:hover {
+    background: #e9ecef;
+    transform: translateX(3px);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+}
+
+.part-card.received {
+    background: #d4edda;
+    border-left-color: #28a745;
+}
+
+.part-card.ordered {
+    background: #fff3cd;
+    border-left-color: #ffc107;
+}
+
+/* Kolumny w karcie części */
+.part-info {
+    flex: 2;
+}
+
+.part-name {
+    font-weight: 600;
+    color: #2c3e50;
+    font-size: 0.95rem;
+    margin-bottom: 2px;
+}
+
+.part-meta {
+    font-size: 0.8rem;
+    color: #6c757d;
+}
+
+.part-quantities {
+    flex: 1.5;
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    justify-content: center;
+}
+
+.quantity-box {
+    text-align: center;
+}
+
+.quantity-label {
+    font-size: 0.7rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    margin-bottom: 3px;
+}
+
+.quantity-value {
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: #2c3e50;
+}
+
+.quantity-input {
+    width: 55px;
+    height: 32px;
+    text-align: center;
+    border: 1px solid #dee2e6;
+    border-radius: 4px;
+    font-weight: 600;
+}
+
+.quantity-input:focus {
+    outline: none;
+    border-color: #007bff;
+    box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+}
+
+.part-progress {
+    flex: 1;
+    padding: 0 15px;
+}
+
+.progress-row {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.progress-mini {
+    flex: 1;
+    height: 5px;
+    background: #e9ecef;
+    border-radius: 3px;
+    margin-right: 8px;
+    overflow: hidden;
+}
+
+.progress-mini-bar {
+    height: 100%;
+    transition: width 0.3s ease;
+}
+
+.progress-mini-bar.ordered {
+    background: #ffc107;
+}
+
+.progress-mini-bar.received {
+    background: #28a745;
+}
+
+.progress-text {
+    font-size: 0.75rem;
+    font-weight: 600;
+    min-width: 35px;
+}
+
+.part-actions {
+    display: flex;
+    gap: 5px;
+}
+
+.action-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: white;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+}
+
+.action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+}
+
+.action-btn.order { color: #ffc107; }
+.action-btn.order:hover { background: #ffc107; color: white; }
+
+.action-btn.receive { color: #28a745; }
+.action-btn.receive:hover { background: #28a745; color: white; }
+
+.action-btn.edit { color: #007bff; }
+.action-btn.edit:hover { background: #007bff; color: white; }
+
+.action-btn.delete { color: #dc3545; }
+.action-btn.delete:hover { background: #dc3545; color: white; }
+
+/* Empty state */
+.empty-parts {
+    text-align: center;
+    padding: 40px;
+    color: #6c757d;
+}
+
+.empty-parts i {
+    font-size: 3rem;
+    margin-bottom: 15px;
+    color: #dee2e6;
+}
+
+/* Summary footer */
+.parts-summary {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 2px solid #e9ecef;
+}
+
+.summary-item {
+    flex: 1;
+    text-align: center;
+    padding: 10px;
+    background: #f8f9fa;
+    border-radius: 8px;
+}
+
+.summary-label {
+    font-size: 0.75rem;
+    color: #6c757d;
+    text-transform: uppercase;
+    margin-bottom: 5px;
+}
+
+.summary-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+}
+
+.summary-value.primary { color: #007bff; }
+.summary-value.warning { color: #ffc107; }
+.summary-value.success { color: #28a745; }
+
+/* Specyfikacja części */
+.specification-box {
+    background: #fff9e6;
+    border: 1px solid #ffc107;
+    border-radius: 8px;
+    padding: 15px;
+    margin-bottom: 20px;
+}
+
+.specification-list {
+    max-height: 200px;
+    overflow-y: auto;
+    padding-right: 10px;
+}
+
+.spec-item {
+    padding: 4px 0;
+    font-size: 0.85rem;
+    color: #495057;
+    border-bottom: 1px solid #f0f0f0;
+}
+
+.spec-item:last-child {
+    border-bottom: none;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .info-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .part-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+    
+    .parts-actions {
+        flex-direction: column;
+    }
+}
+
+.save-btn {
+    width: 36px;
+    height: 36px;
+    border: none;
+    background: #007bff;
+    color: white;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+    opacity: 0;
+    visibility: hidden;
+}
+
+.save-btn.show {
+    opacity: 1;
+    visibility: visible;
+}
+
+.save-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+    background: #0056b3;
+}
+
+.save-btn.saving {
+    background: #ffc107;
+    animation: pulse 1s infinite;
+}
+
+.save-btn.saved {
+    background: #28a745;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.6; }
+    100% { opacity: 1; }
+}
+
+.part-actions {
+    display: flex;
+    gap: 5px;
+}
+
+</style>
+{% endblock %}
+
+{% block content %}
+{# Helper macro #}
+{% macro get_ordered_quantity(part) -%}
+    {%- if part.ordered_quantity is defined and part.ordered_quantity is not none -%}
+        {{ part.ordered_quantity }}
+    {%- else -%}
+        0
+    {%- endif -%}
+{%- endmacro %}
+
+<div class="production-container">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h1 class="h3">Karta Produkcyjna: {{ project.name }}</h1>
+        <div>
+            <a href="{{ url_for('production.print_card', project_id=project.id) }}" 
+               class="btn btn-sm btn-secondary" target="_blank">
+                <i class="fas fa-print me-1"></i> Drukuj
+            </a>
+            <a href="{{ url_for('project.details', id=project.id) }}" 
+               class="btn btn-sm btn-outline-primary">
+                <i class="fas fa-arrow-left me-1"></i> Powrót
+            </a>
+        </div>
+    </div>
+
+    <!-- Podstawowe informacje -->
+    <div class="info-card">
+        <div class="info-card-header">
+            <h5 class="info-card-title">
+                <i class="fas fa-info-circle"></i>
+                Informacje podstawowe
+            </h5>
+            <div>
+                <span class="badge bg-{{ project.get_status_color() }}">
+                    {{ project.get_status_display() }}
+                </span>
+                <span class="badge bg-{{ project.get_priority_color() }} ms-1">
+                    {{ project.get_priority_display() }}
+                </span>
+            </div>
+        </div>
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-label">Klient:</span>
+                <span class="info-value">{{ project.client_name }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Ilość miejsc:</span>
+                <span class="info-value">{{ project.quantity }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Termin realizacji:</span>
+                <span class="info-value">{{ project.deadline.strftime('%d.%m.%Y') }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Postęp ogólny:</span>
+                <span class="info-value">{{ project.completion_percentage() }}%</span>
+            </div>
+            {% if project.configuration.chair_type_primary %}
+            <div class="info-item">
+                <span class="info-label">Typ fotela główny:</span>
+                <span class="info-value">{{ project.configuration.chair_type_primary }}</span>
+            </div>
+            {% endif %}
+            {% if project.configuration.chair_type_secondary %}
+            <div class="info-item">
+                <span class="info-label">Typ fotela dodatkowy:</span>
+                <span class="info-value">{{ project.configuration.chair_type_secondary }}</span>
+            </div>
+            {% endif %}
+            <div class="info-item">
+                <span class="info-label">Montaż:</span>
+                <span class="info-value">{{ project.configuration.mounting_type or 'nie określono' }}</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Wymiary i ilości -->
+    {% if project.configuration %}
+    <div class="info-card highlight-card">
+        <div class="info-card-header">
+            <h5 class="info-card-title text-white">
+                <i class="fas fa-ruler"></i>
+                Wymiary i ilości
+            </h5>
+        </div>
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-label">Moduł/Szerokość:</span>
+                <span class="info-value">{{ project.configuration.chair_module_width or project.configuration.seat_width or '-' }} cm</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Głębokość:</span>
+                <span class="info-value">{{ project.configuration.chair_depth or project.configuration.seat_depth or '-' }} cm</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Wysokość całkowita:</span>
+                <span class="info-value">{{ project.configuration.chair_height or project.configuration.total_height or '-' }} cm</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Wysokość siedziska:</span>
+                <span class="info-value">{{ project.configuration.chair_seat_height or '-' }} cm</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">1-osobowe:</span>
+                <span class="info-value">{{ project.quantity_1person or 0 }} szt.</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">2-osobowe:</span>
+                <span class="info-value">{{ project.quantity_2person or 0 }} szt.</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">3-osobowe:</span>
+                <span class="info-value">{{ project.quantity_3person or 0 }} szt.</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">4-osobowe:</span>
+                <span class="info-value">{{ project.quantity_4person or 0 }} szt.</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Straponteny:</span>
+                <span class="info-value">{{ project.quantity_straponteny or 0 }} szt.</span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Informacje o hali (ZAKTUALIZOWANA) -->
+    {% if project.configuration %}
+    <div class="info-card">
+        <div class="info-card-header">
+            <h5 class="info-card-title">
+                <i class="fas fa-building"></i>
+                Informacje o hali
+            </h5>
+        </div>
+        <div class="info-grid">
+            <div class="info-item">
+                <span class="info-label">Pochył widowni:</span>
+                <span class="info-value">{{ project.configuration.hall_slope_percentage or 0 }}%</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Liczba stopni:</span>
+                <span class="info-value">{{ project.configuration.hall_steps_count or '-' }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Wysokość stopnia:</span>
+                <span class="info-value">{{ project.configuration.hall_step_height or '-' }} cm</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Typ podłogi:</span>
+                <span class="info-value">{{ project.configuration.hall_floor_type or 'nie określono' }}</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">Montaż do podłogi:</span>
+                <span class="info-value">
+                    {% if project.mounting_to_floor %}
+                        <span class="badge bg-success">TAK</span>
+                    {% else %}
+                        <span class="badge bg-secondary">NIE</span>
+                    {% endif %}
+                </span>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Konfiguracja szczegółowa -->
+    {% if project.configuration %}
+    <div class="info-card">
+        <div class="info-card-header">
+            <h5 class="info-card-title">
+                <i class="fas fa-cog"></i>
+                Konfiguracja krzesła - szczegóły
+            </h5>
+        </div>
+        
+        <div class="accordion config-accordion" id="configAccordion">
+            
+            <!-- 1. STOPA -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#foot">
+                        <i class="fas fa-circle me-2"></i>Stopa
+                    </button>
+                </h2>
+                <div id="foot" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ stopy:</span>
+                                <span class="info-value">{{ project.configuration.foot_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Materiał:</span>
+                                <span class="info-value">{{ project.configuration.foot_material or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kolor:</span>
+                                <span class="info-value">{{ project.configuration.foot_color or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Ilość na fotel:</span>
+                                <span class="info-value">{{ project.configuration.foot_quantity or '-' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. NOGA -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#leg">
+                        <i class="fas fa-grip-lines-vertical me-2"></i>Noga
+                    </button>
+                </h2>
+                <div id="leg" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ nogi:</span>
+                                <span class="info-value">{{ project.configuration.leg_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Materiał:</span>
+                                <span class="info-value">{{ project.configuration.leg_material or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Wysokość:</span>
+                                <span class="info-value">{{ project.configuration.leg_height or '-' }} cm</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kolor:</span>
+                                <span class="info-value">{{ project.configuration.leg_color or 'nie określono' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 3. STELAŻ METALOWY -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#frame">
+                        <i class="fas fa-project-diagram me-2"></i>Stelaż metalowy
+                    </button>
+                </h2>
+                <div id="frame" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ stelaża:</span>
+                                <span class="info-value">{{ project.configuration.metal_frame_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Powłoka:</span>
+                                <span class="info-value">{{ project.configuration.metal_frame_coating or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kolor:</span>
+                                <span class="info-value">{{ project.configuration.metal_frame_color or project.configuration.metal_color or 'nie określono' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. BOCZEK -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#sidePanel">
+                        <i class="fas fa-align-left me-2"></i>Boczek
+                    </button>
+                </h2>
+                <div id="sidePanel" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Pozycja boczków:</span>
+                                <span class="info-value">{{ project.configuration.side_panel_position or 'brak' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Materiał:</span>
+                                <span class="info-value">{{ project.configuration.side_panel_material or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kolor:</span>
+                                <span class="info-value">{{ project.configuration.side_panel_color or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Grubość:</span>
+                                <span class="info-value">{{ project.configuration.side_panel_thickness or '-' }} mm</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 5. PODŁOKIETNIK -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#armrest">
+                        <i class="fas fa-hand-paper me-2"></i>Podłokietnik
+                    </button>
+                </h2>
+                <div id="armrest" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ:</span>
+                                <span class="info-value">{{ project.configuration.armrest_type or 'brak' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Materiał:</span>
+                                <span class="info-value">{{ project.configuration.armrest_material or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kolor:</span>
+                                <span class="info-value">{{ project.configuration.armrest_color or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Wkładka podłokietnika:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.armrest_insert %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. SIEDZISKO (ZAKTUALIZOWANE) -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#seat">
+                        <i class="fas fa-couch me-2"></i>Siedzisko
+                    </button>
+                </h2>
+                <div id="seat" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ siedziska:</span>
+                                <span class="info-value">{{ project.configuration.seat_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Pianka siedziska:</span>
+                                <span class="info-value">{{ project.configuration.seat_foam_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Szerokość:</span>
+                                <span class="info-value">{{ project.configuration.seat_width or '-' }} cm</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Głębokość:</span>
+                                <span class="info-value">{{ project.configuration.seat_depth or '-' }} cm</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Pozycja zawiasu:</span>
+                                <span class="info-value">{{ project.configuration.seat_hinge_position or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Spowalniacz:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.has_retarder or project.configuration.seat_retarder_required %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.seat_retarder_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ spowalniacza:</span>
+                                <span class="info-value">{{ project.configuration.seat_retarder_type }}</span>
+                            </div>
+                            {% endif %}
+                            {% if project.configuration.seat_retarder_brand %}
+                            <div class="info-item">
+                                <span class="info-label">Marka spowalniacza:</span>
+                                <span class="info-value">{{ project.configuration.seat_retarder_brand }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 7. OPARCIE -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#backrest">
+                        <i class="fas fa-chair me-2"></i>Oparcie
+                    </button>
+                </h2>
+                <div id="backrest" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ oparcia:</span>
+                                <span class="info-value">{{ project.configuration.backrest_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Wysokość oparcia:</span>
+                                <span class="info-value">{{ project.configuration.backrest_height or '-' }} cm</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Pianka oparcia:</span>
+                                <span class="info-value">{{ project.configuration.backrest_foam_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kolor:</span>
+                                <span class="info-value">{{ project.configuration.backrest_color or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Zagłówek:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.has_headrest %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.headrest_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ zagłówka:</span>
+                                <span class="info-value">{{ project.configuration.headrest_type }}</span>
+                            </div>
+                            {% endif %}
+                            {% if project.configuration.headrest_color %}
+                            <div class="info-item">
+                                <span class="info-label">Kolor zagłówka:</span>
+                                <span class="info-value">{{ project.configuration.headrest_color }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 8. TKANINA + PRZESZYCIE -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#fabric">
+                        <i class="fas fa-palette me-2"></i>Tkanina i przeszycie
+                    </button>
+                </h2>
+                <div id="fabric" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Rodzaj tkaniny:</span>
+                                <span class="info-value">{{ project.configuration.fabric_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Kod koloru:</span>
+                                <span class="info-value">{{ project.configuration.fabric_color_code or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Wzór przeszycia:</span>
+                                <span class="info-value">{{ project.configuration.stitching_pattern or 'nie określono' }}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 9. LAMINOWANIE -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#lamination">
+                        <i class="fas fa-layer-group me-2"></i>Laminowanie
+                    </button>
+                </h2>
+                <div id="lamination" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Wymaga laminowania:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.lamination_required %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.lamination_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ:</span>
+                                <span class="info-value">{{ project.configuration.lamination_type }}</span>
+                            </div>
+                            {% endif %}
+                            {% if project.configuration.lamination_areas %}
+                            <div class="info-item">
+                                <span class="info-label">Obszary:</span>
+                                <span class="info-value">{{ project.configuration.lamination_areas }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 10. AKCESORIA -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#accessories">
+                        <i class="fas fa-plus-circle me-2"></i>Akcesoria i dodatki
+                    </button>
+                </h2>
+                <div id="accessories" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            {% if project.configuration.cup_holders_custom %}
+                            <div class="info-item">
+                                <span class="info-label">Uchwyty na kubki:</span>
+                                <span class="info-value">{{ project.configuration.cup_holders_custom }}</span>
+                            </div>
+                            {% endif %}
+                            <div class="info-item">
+                                <span class="info-label">Stoliki:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.has_table %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.table_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ stolika:</span>
+                                <span class="info-value">{{ project.configuration.table_type }}</span>
+                            </div>
+                            {% endif %}
+                            <div class="info-item">
+                                <span class="info-label">Pulpity:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.has_writing_pad %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.writing_pad_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ pulpitu:</span>
+                                <span class="info-value">{{ project.configuration.writing_pad_type }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 11. NUMERACJA -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#numbering">
+                        <i class="fas fa-sort-numeric-up me-2"></i>Numeracja
+                    </button>
+                </h2>
+                <div id="numbering" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Numeracja miejsc:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.has_seat_numbers %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.seat_number_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ numeracji miejsc:</span>
+                                <span class="info-value">{{ project.configuration.seat_number_type }}</span>
+                            </div>
+                            {% endif %}
+                            {% if project.configuration.seat_number_location %}
+                            <div class="info-item">
+                                <span class="info-label">Lokalizacja numerów miejsc:</span>
+                                <span class="info-value">{{ project.configuration.seat_number_location }}</span>
+                            </div>
+                            {% endif %}
+                            <div class="info-item">
+                                <span class="info-label">Numeracja rzędów:</span>
+                                <span class="info-value">
+                                    {% if project.configuration.has_row_numbers %}
+                                        <span class="badge bg-success">TAK</span>
+                                    {% else %}
+                                        <span class="badge bg-secondary">NIE</span>
+                                    {% endif %}
+                                </span>
+                            </div>
+                            {% if project.configuration.row_number_type %}
+                            <div class="info-item">
+                                <span class="info-label">Typ numeracji rzędów:</span>
+                                <span class="info-value">{{ project.configuration.row_number_type }}</span>
+                            </div>
+                            {% endif %}
+                            {% if project.configuration.row_number_location %}
+                            <div class="info-item">
+                                <span class="info-label">Lokalizacja numerów rzędów:</span>
+                                <span class="info-value">{{ project.configuration.row_number_location }}</span>
+                            </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 12. PAKOWANIE -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#packaging">
+                        <i class="fas fa-box me-2"></i>Pakowanie i kartony
+                    </button>
+                </h2>
+                <div id="packaging" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        <div class="info-grid">
+                            <div class="info-item">
+                                <span class="info-label">Typ opakowania:</span>
+                                <span class="info-value">{{ project.configuration.packaging_type or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Ilość kartonów:</span>
+                                <span class="info-value">{{ project.configuration.packaging_quantity or '-' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Wymiary kartonu:</span>
+                                <span class="info-value">{{ project.configuration.packaging_size or 'nie określono' }}</span>
+                            </div>
+                            <div class="info-item">
+                                <span class="info-label">Max waga:</span>
+                                <span class="info-value">{{ project.configuration.packaging_weight_limit or '-' }} kg</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 13. KOLORY -->
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#colors">
+                        <i class="fas fa-paint-brush me-2"></i>Zestawienie kolorów
+                    </button>
+                </h2>
+                <div id="colors" class="accordion-collapse collapse" data-bs-parent="#configAccordion">
+                    <div class="accordion-body">
+                        {% if project.configuration.metal_colors %}
+                        <div class="mb-3">
+                            <strong>Kolory elementów metalowych:</strong><br>
+                            {{ project.configuration.metal_colors }}
+                        </div>
+                        {% endif %}
+                        {% if project.configuration.wood_colors %}
+                        <div class="mb-3">
+                            <strong>Kolory elementów drewnianych:</strong><br>
+                            {{ project.configuration.wood_colors }}
+                        </div>
+                        {% endif %}
+                        {% if project.configuration.plastic_colors %}
+                        <div class="mb-3">
+                            <strong>Kolory elementów plastikowych:</strong><br>
+                            {{ project.configuration.plastic_colors }}
+                        </div>
+                        {% endif %}
+                        {% if project.configuration.fabric_colors %}
+                        <div class="mb-3">
+                            <strong>Kolory tkanin:</strong><br>
+                            {{ project.configuration.fabric_colors }}
+                        </div>
+                        {% endif %}
+                        {% if project.configuration.metal_color %}
+                        <div class="mb-3">
+                            <strong>Kolor metalu (ogólny):</strong> {{ project.configuration.metal_color }}
+                        </div>
+                        {% endif %}
+                        {% if project.configuration.wood_color %}
+                        <div class="mb-3">
+                            <strong>Kolor drewna (ogólny):</strong> {{ project.configuration.wood_color }}
+                        </div>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- Specyfikacja części (jeśli istnieje) -->
+    {% if project.configuration and project.configuration.manual_parts_specification %}
+    <div class="info-card">
+        <div class="info-card-header">
+            <h5 class="info-card-title">
+                <i class="fas fa-clipboard-list"></i>
+                Specyfikacja części
+            </h5>
+        </div>
+        <div class="specification-box">
+            <div class="specification-list">
+                {% set spec_lines = project.configuration.manual_parts_specification.split('\n') %}
+                {% for line in spec_lines %}
+                    {% if line.strip() %}
+                    <div class="spec-item">{{ line.strip() }}</div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- SEKCJA CZĘŚCI - Zintegrowana z możliwością dodawania -->
+    <div class="parts-section">
+        <div class="parts-header">
+            <h5 class="parts-title">
+                <i class="fas fa-cogs"></i>
+                Części do produkcji
+            </h5>
+            <div class="parts-actions">
+                <button class="btn btn-sm btn-success" onclick="toggleQuickAdd()">
+                    <i class="fas fa-plus me-1"></i> Szybkie dodawanie
+                </button>
+                <a href="{{ url_for('production.add_manual_part', project_id=project.id) }}" 
+                   class="btn btn-sm btn-outline-success">
+                    <i class="fas fa-plus me-1"></i> Dodaj szczegółowo
+                </a>
+            </div>
+        </div>
+
+        <!-- Quick add form -->
+        <div class="quick-add-form" id="quickAddForm">
+            <form onsubmit="quickAddPart(event)">
+                <div class="quick-add-row">
+                    <div class="form-group">
+                        <label>Nazwa części</label>
+                        <input type="text" class="form-control form-control-sm" id="partName" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Ilość</label>
+                        <input type="number" class="form-control form-control-sm" id="partQuantity" required min="1">
+                    </div>
+                    <div class="form-group">
+                        <label>Dostawca</label>
+                        <input type="text" class="form-control form-control-sm" id="partSupplier">
+                    </div>
+                    <div class="form-group">
+                        <label>Kategoria</label>
+                        <select class="form-control form-control-sm" id="partCategory">
+                            <option value="Metal">Metal</option>
+                            <option value="Drewno">Drewno</option>
+                            <option value="Pianka">Pianka</option>
+                            <option value="Tkanina">Tkanina</option>
+                            <option value="Inne">Inne</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary">
+                        <i class="fas fa-plus"></i> Dodaj
+                    </button>
+                    <button type="button" class="btn btn-sm btn-secondary" onclick="toggleQuickAdd()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Lista części (pozostaje bez zmian) -->
+        <!-- ... reszta kodu części ... -->
+
+        <!-- Lista części -->
+        <div class="parts-list">
+            {% set all_parts = [] %}
+            
+            <!-- Zbierz wszystkie części -->
+            {% for project_part in project.parts %}
+                {% if project_part.status not in ['submitted', 'rejected'] %}
+                    {% set _ = all_parts.append({'type': 'standard', 'data': project_part}) %}
+                {% endif %}
+            {% endfor %}
+            
+            {% for part in project.manual_parts %}
+                {% if part.status not in ['submitted', 'rejected'] %}
+                    {% set _ = all_parts.append({'type': 'manual', 'data': part}) %}
+                {% endif %}
+            {% endfor %}
+
+            {% if all_parts %}
+                {% for part_info in all_parts %}
+                {% set part = part_info.data %}
+                {% set is_manual = part_info.type == 'manual' %}
+                
+                <div class="part-card {{ 'received' if part.status == 'received' else 'ordered' if part.status == 'ordered' else '' }}" 
+     data-part-id="{{ part.id }}" 
+     data-part-type="{{ 'manual' if is_manual else 'standard' }}">
+    
+    <div class="part-info">
+        <div class="part-name">
+            {{ part.part_name if is_manual else part.part.name }}
+            {% if is_manual %}
+            <span class="badge bg-secondary ms-1" style="font-size: 0.7rem;">Ręczna</span>
+            {% endif %}
+        </div>
+        <div class="part-meta">
+            <i class="fas fa-truck me-1"></i>
+            {{ part.supplier_name if is_manual else (part.supplier.name if part.supplier else part.part.supplier.name if not is_manual and part.part.supplier else 'Brak dostawcy') }}
+            •
+            <i class="fas fa-tag me-1 ms-2"></i>
+            {{ part.category if is_manual else part.part.category.name }}
+        </div>
+    </div>
+    
+    <div class="part-quantities">
+        <div class="quantity-box">
+            <div class="quantity-label">Wymagane</div>
+            <div class="quantity-value">{{ part.required_quantity }}</div>
+        </div>
+        
+        <div class="quantity-box">
+            <div class="quantity-label">Zamówione</div>
+            {% set ordered_qty = get_ordered_quantity(part) %}
+            <input type="number" 
+                   class="quantity-input ordered-input" 
+                   data-part-type="{{ 'manual' if is_manual else 'standard' }}"
+                   data-part-id="{{ part.id }}"
+                   data-field="ordered"
+                   data-original-value="{{ ordered_qty }}"
+                   value="{{ ordered_qty }}" 
+                   min="0" 
+                   max="{{ part.required_quantity }}">
+        </div>
+        
+        <div class="quantity-box">
+            <div class="quantity-label">Otrzymane</div>
+            <input type="number" 
+                   class="quantity-input received-input" 
+                   data-part-type="{{ 'manual' if is_manual else 'standard' }}"
+                   data-part-id="{{ part.id }}"
+                   data-field="received"
+                   data-original-value="{{ part.received_quantity }}"
+                   value="{{ part.received_quantity }}" 
+                   min="0" 
+                   max="{{ part.required_quantity }}">
+        </div>
+    </div>
+    
+    <div class="part-progress">
+        {% set ordered_qty = get_ordered_quantity(part) %}
+        {% set order_percentage = ((ordered_qty|int / part.required_quantity * 100)|int) if part.required_quantity > 0 else 0 %}
+        {% set receive_percentage = ((part.received_quantity / part.required_quantity * 100)|int) if part.required_quantity > 0 else 0 %}
+        
+        <div class="progress-row">
+            <div class="progress-mini">
+                <div class="progress-mini-bar ordered" 
+                     style="width: {{ order_percentage }}%"></div>
+            </div>
+            <span class="progress-text text-warning">{{ order_percentage }}%</span>
+        </div>
+        
+        <div class="progress-row">
+            <div class="progress-mini">
+                <div class="progress-mini-bar received" 
+                     style="width: {{ receive_percentage }}%"></div>
+            </div>
+            <span class="progress-text text-success">{{ receive_percentage }}%</span>
+        </div>
+    </div>
+    
+    <div class="part-actions">
+        <!-- Przycisk Zapisz -->
+        <button class="save-btn" 
+                data-part-type="{{ 'manual' if is_manual else 'standard' }}"
+                data-part-id="{{ part.id }}"
+                onclick="savePartQuantities(this)"
+                title="Zapisz zmiany">
+            <i class="fas fa-save"></i>
+        </button>
+        
+        <button class="action-btn order"
+                onclick="markAsOrdered('{{ 'manual' if is_manual else 'standard' }}', {{ part.id }})"
+                title="Oznacz jako zamówione">
+            <i class="fas fa-shopping-cart"></i>
+        </button>
+        <button class="action-btn receive"
+                onclick="markAsReceived('{{ 'manual' if is_manual else 'standard' }}', {{ part.id }})"
+                title="Oznacz jako otrzymane">
+            <i class="fas fa-check"></i>
+        </button>
+        {% if current_user.is_administrator() %}
+        <button class="action-btn delete"
+                onclick="deletePart('{{ 'manual' if is_manual else 'standard' }}', {{ part.id }})"
+                title="Usuń">
+            <i class="fas fa-trash"></i>
+        </button>
+        {% endif %}
+    </div>
+</div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-parts">
+                    <i class="fas fa-inbox"></i>
+                    <h5>Brak części w projekcie</h5>
+                    <p>Dodaj pierwszą część używając przycisku powyżej</p>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Podsumowanie -->
+        <div class="parts-summary">
+            <div class="summary-item">
+                <div class="summary-label">Łącznie</div>
+                <div class="summary-value primary">
+                    {{ project.parts.count() + project.manual_parts.count() }}
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Zamówione</div>
+                <div class="summary-value warning">
+                    {% set ordered = project.parts.filter_by(status='ordered').count() + project.manual_parts.filter_by(status='ordered').count() %}
+                    {{ ordered }}
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Otrzymane</div>
+                <div class="summary-value success">
+                    {% set received = project.parts.filter_by(status='received').count() + project.manual_parts.filter_by(status='received').count() %}
+                    {{ received }}
+                </div>
+            </div>
+            <div class="summary-item">
+                <div class="summary-label">Postęp</div>
+                <div class="summary-value primary">
+                    {{ project.completion_percentage() }}%
+                </div>
+            </div>
+        </div>
+        
+    </div>
+</div>
+<div class="parts-footer mt-3 pt-3 border-top">
+    <div class="d-flex justify-content-between align-items-center">
+        <div>
+            {% set pending_parts = (project.parts.filter_by(status='approved').count() + 
+                                   project.manual_parts.filter_by(status='approved').count()) %}
+            {% if pending_parts > 0 %}
+                <span class="text-muted">
+                    <i class="fas fa-info-circle"></i> 
+                    {{ pending_parts }} części gotowych do zamówienia
+                </span>
+            {% endif %}
+        </div>
+        <div>
+            {% if pending_parts > 0 %}
+                <a href="{{ url_for('production.order_parts_new', project_id=project.id) }}" 
+                   class="btn btn-primary">
+                    <i class="fas fa-shopping-cart me-2"></i>
+                    Zamów części
+                </a>
+            {% else %}
+                <button class="btn btn-secondary" disabled>
+                    <i class="fas fa-shopping-cart me-2"></i>
+                    Brak części do zamówienia
+                </button>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<meta name="csrf-token" content="{{ csrf_token() }}">
+<script>
+// Auto-save i aktualizacja procentów przy zmianach ilości
+document.querySelectorAll('.quantity-input').forEach(input => {
+    let debounceTimer;
+    
+    // Funkcja do aktualizacji procentów w UI
+    function updateProgressBars(input) {
+        const partCard = input.closest('.part-card');
+        const partType = input.dataset.partType;
+        const partId = input.dataset.partId;
+        const field = input.dataset.field;
+        
+        // Pobierz wartości
+        const requiredQty = parseInt(partCard.querySelector('.quantity-value').textContent) || 0;
+        const orderedInput = partCard.querySelector('.ordered-input');
+        const receivedInput = partCard.querySelector('.received-input');
+        
+        const orderedQty = parseInt(orderedInput.value) || 0;
+        const receivedQty = parseInt(receivedInput.value) || 0;
+        
+        // Oblicz procenty
+        const orderPercentage = requiredQty > 0 ? Math.min(100, Math.round((orderedQty / requiredQty) * 100)) : 0;
+        const receivePercentage = requiredQty > 0 ? Math.min(100, Math.round((receivedQty / requiredQty) * 100)) : 0;
+        
+        // Aktualizuj paski postępu
+        const orderProgressBar = partCard.querySelector('.progress-mini-bar.ordered');
+        const receiveProgressBar = partCard.querySelector('.progress-mini-bar.received');
+        const orderProgressText = partCard.querySelectorAll('.progress-text')[0];
+        const receiveProgressText = partCard.querySelectorAll('.progress-text')[1];
+        
+        if (orderProgressBar) {
+            orderProgressBar.style.width = orderPercentage + '%';
+        }
+        if (receiveProgressBar) {
+            receiveProgressBar.style.width = receivePercentage + '%';
+        }
+        if (orderProgressText) {
+            orderProgressText.textContent = orderPercentage + '%';
+        }
+        if (receiveProgressText) {
+            receiveProgressText.textContent = receivePercentage + '%';
+        }
+        
+        // Aktualizuj klasy karty części na podstawie statusu
+        partCard.classList.remove('ordered', 'received');
+        if (receivedQty >= requiredQty && requiredQty > 0) {
+            partCard.classList.add('received');
+        } else if (orderedQty > 0) {
+            partCard.classList.add('ordered');
+        }
+    }
+    
+    // Event listener dla zmian w input
+    input.addEventListener('input', function() {
+        // Natychmiastowa aktualizacja UI
+        updateProgressBars(this);
+        
+        // Debounce dla zapisywania do bazy
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+            const type = this.dataset.partType;
+            const id = this.dataset.partId;
+            const field = this.dataset.field;
+            const value = parseInt(this.value) || 0;
+            
+            // Walidacja wartości
+            const max = parseInt(this.getAttribute('max')) || 0;
+            if (value > max) {
+                this.value = max;
+                updateProgressBars(this);
+            }
+            
+            // URL w zależności od typu części
+            const url = type === 'manual' 
+                ? `/production/update-manual-part-quantity/${id}`
+                : `/production/update-part-quantity/${id}`;
+            
+            // Zapisz do bazy danych
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': document.querySelector('meta[name="csrf-token"]').content
+                },
+                body: JSON.stringify({ 
+                    field: field, 
+                    value: value 
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Opcjonalnie: pokaż krótkie powiadomienie o zapisaniu
+                    showQuickNotification('Zapisano', 'success');
+                    
+                    // Aktualizuj procenty jeśli zwrócone z serwera
+                    if (data.order_percentage !== undefined && data.receive_percentage !== undefined) {
+                        const partCard = this.closest('.part-card');
+                        const orderProgressBar = partCard.querySelector('.progress-mini-bar.ordered');
+                        const receiveProgressBar = partCard.querySelector('.progress-mini-bar.received');
+                        const orderProgressText = partCard.querySelectorAll('.progress-text')[0];
+                        const receiveProgressText = partCard.querySelectorAll('.progress-text')[1];
+                        
+                        if (orderProgressBar) orderProgressBar.style.width = data.order_percentage + '%';
+                        if (receiveProgressBar) receiveProgressBar.style.width = data.receive_percentage + '%';
+                        if (orderProgressText) orderProgressText.textContent = data.order_percentage + '%';
+                        if (receiveProgressText) receiveProgressText.textContent = data.receive_percentage + '%';
+                    }
+                } else {
+                    showNotification('error', data.message || 'Błąd zapisu');
+                    // Przywróć poprzednią wartość jeśli zapis się nie powiódł
+                    this.value = this.defaultValue;
+                    updateProgressBars(this);
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                showNotification('error', 'Błąd połączenia z serwerem');
+            });
+        }, 500); // Czekaj 500ms po zakończeniu pisania
+    });
+    
+    // Zapisz domyślną wartość
+    input.addEventListener('focus', function() {
+        this.defaultValue = this.value;
+    });
+    
+    // Walidacja przy opuszczeniu pola
+    input.addEventListener('blur', function() {
+        const max = parseInt(this.getAttribute('max')) || 0;
+        const min = 0;
+        let value = parseInt(this.value) || 0;
+        
+        if (value > max) {
+            this.value = max;
+            updateProgressBars(this);
+        } else if (value < min) {
+            this.value = min;
+            updateProgressBars(this);
+        }
+    });
+});
+
+// Funkcja do szybkich powiadomień (opcjonalna)
+function showQuickNotification(message, type) {
+    // Usuń poprzednie powiadomienie jeśli istnieje
+    const existingNotification = document.querySelector('.quick-notification');
+    if (existingNotification) {
+        existingNotification.remove();
+    }
+    
+    // Utwórz nowe powiadomienie
+    const notification = document.createElement('div');
+    notification.className = `quick-notification ${type}`;
+    notification.style.cssText = `
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        padding: 10px 20px;
+        background: ${type === 'success' ? '#4caf50' : '#f44336'};
+        color: white;
+        border-radius: 4px;
+        font-size: 14px;
+        z-index: 10000;
+        animation: slideIn 0.3s ease-out;
+        box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    `;
+    notification.textContent = message;
+    
+    document.body.appendChild(notification);
+    
+    // Usuń po 2 sekundach
+    setTimeout(() => {
+        notification.style.animation = 'slideOut 0.3s ease-out';
+        setTimeout(() => notification.remove(), 300);
+    }, 2000);
+}
+
+// Dodaj style dla animacji
+if (!document.querySelector('#quick-notification-styles')) {
+    const style = document.createElement('style');
+    style.id = 'quick-notification-styles';
+    style.textContent = `
+        @keyframes slideIn {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+        @keyframes slideOut {
+            from {
+                transform: translateX(0);
+                opacity: 1;
+            }
+            to {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+        }
+    `;
+    document.head.appendChild(style);
+}
+
+// Aktualizuj funkcje markAsOrdered i markAsReceived
+function markAsOrdered(type, id) {
+    const input = document.querySelector(`input[data-part-type="${type}"][data-part-id="${id}"][data-field="ordered"]`);
+    const max = input.getAttribute('max');
+    input.value = max;
+    
+    // Wywołaj event input aby zaktualizować procenty
+    input.dispatchEvent(new Event('input'));
+    
+    updatePartStatus(type, id, 'ordered');
+}
+
+function markAsReceived(type, id) {
+    const receivedInput = document.querySelector(`input[data-part-type="${type}"][data-part-id="${id}"][data-field="received"]`);
+    const orderedInput = document.querySelector(`input[data-part-type="${type}"][data-part-id="${id}"][data-field="ordered"]`);
+    const max = receivedInput.getAttribute('max');
+    
+    // Ustaw obie wartości na maksimum
+    receivedInput.value = max;
+    orderedInput.value = max;
+    
+    // Wywołaj eventy input aby zaktualizować procenty
+    receivedInput.dispatchEvent(new Event('input'));
+    orderedInput.dispatchEvent(new Event('input'));
+    
+    updatePartStatus(type, id, 'received');
+}
+
+// Inicjalizacja - ustaw początkowe wartości procentów
+document.addEventListener('DOMContentLoaded', function() {
+    document.querySelectorAll('.quantity-input').forEach(input => {
+        const event = new Event('input');
+        input.dispatchEvent(event);
+    });
+});
+</script>
+{% endblock %}

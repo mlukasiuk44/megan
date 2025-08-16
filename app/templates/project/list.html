@@ -1,0 +1,616 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ 'Archiwum projektów' if show_archived else 'Projekty' }}{% endblock %}
+
+{% block styles %}
+<style>
+/* Styl dla miniaturek modeli */
+.model-thumbnail {
+    width: 80px;
+    height: 80px;
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* Style dla priorytetów */
+.priority-flag {
+    font-size: 1.2rem;
+    margin-left: 0.5rem;
+}
+
+.priority-very-urgent {
+    color: #dc3545; /* czerwony */
+}
+
+.priority-urgent {
+    color: #fd7e14; /* pomarańczowy */
+}
+
+.priority-normal {
+    color: #28a745; /* zielony */
+}
+
+/* Style dla sortowania */
+.sort-link {
+    color: inherit;
+    text-decoration: none;
+}
+
+.sort-link:hover {
+    text-decoration: underline;
+}
+
+.sort-icon {
+    font-size: 0.8rem;
+    margin-left: 0.25rem;
+}
+
+/* Ostrzeżenie o zbliżającym się terminie */
+.deadline-warning {
+    color: #dc3545;
+    font-weight: bold;
+}
+
+.deadline-soon {
+    color: #fd7e14;
+}
+
+/* Style dla pasków postępu */
+.progress-section {
+    margin-bottom: 1rem;
+}
+
+.progress-label {
+    font-size: 0.875rem;
+    margin-bottom: 0.25rem;
+}
+
+.progress {
+    height: 1.25rem;
+    margin-bottom: 0.5rem;
+}
+
+.progress-bar-ordered {
+    background-color: #ffc107;
+}
+
+.progress-bar-received {
+    background-color: #28a745;
+}
+
+/* Legenda dla pasków postępu */
+.progress-legend {
+    font-size: 0.75rem;
+    margin-top: 0.25rem;
+}
+
+.progress-legend span {
+    margin-right: 1rem;
+}
+
+.legend-ordered {
+    color: #ffc107;
+}
+
+.legend-received {
+    color: #28a745;
+}
+
+/* Małe paski postępu na kartach */
+.small-progress {
+    height: 0.75rem;
+    font-size: 0.625rem;
+}
+
+.small-progress .progress-bar {
+    line-height: 0.75rem;
+}
+
+/* Styl dla braku części */
+.no-parts-info {
+    font-size: 0.8rem;
+    color: #6c757d;
+    text-align: center;
+    padding: 0.5rem;
+    background-color: #f8f9fa;
+    border-radius: 0.25rem;
+    margin-top: 0.5rem;
+}
+
+/* Animacja pulsowania dla przycisku zgłoszeń */
+@keyframes pulse {
+    0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0.7);
+    }
+    70% {
+        transform: scale(1.05);
+        box-shadow: 0 0 0 10px rgba(220, 53, 69, 0);
+    }
+    100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(220, 53, 69, 0);
+    }
+}
+.btn-tickets-unread {
+    animation: pulse 2s infinite;
+    background-color: #dc3545 !important;
+    border-color: #dc3545 !important;
+    color: white !important;
+}
+
+.btn-tickets-unread:hover {
+    background-color: #c82333 !important;
+    border-color: #bd2130 !important;
+}
+
+.btn-tickets-open {
+    background-color: #ffc107 !important;
+    border-color: #ffc107 !important;
+    color: #212529 !important;
+}
+
+.btn-tickets-open:hover {
+    background-color: #e0a800 !important;
+    border-color: #d39e00 !important;
+}
+
+/* Style dla liczników zgłoszeń */
+.ticket-counter {
+    font-size: 0.875rem;
+    margin-left: 0.5rem;
+}
+
+.ticket-summary {
+    font-size: 0.875rem;
+    color: #6c757d;
+    margin-top: 0.5rem;
+}
+
+.ticket-summary i {
+    width: 20px;
+    text-align: center;
+}
+
+/* Badge w przycisku */
+.ticket-badge {
+    margin-left: 0.25rem;
+    font-size: 0.75rem;
+    padding: 0.15rem 0.4rem;
+}
+
+/* Style dla harmonogramu */
+.schedule-progress {
+    width: 100px;
+    height: 15px;
+}
+
+.schedule-warning {
+    color: #dc3545;
+    font-size: 0.9rem;
+}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">{{ 'Archiwum projektów' if show_archived else 'Projekty' }}</h1>
+    <div>
+        {% if not show_archived %}
+        <a href="{{ url_for('project.new') }}" class="btn btn-primary">
+            <i class="fas fa-plus me-1"></i> Nowy Projekt
+        </a>
+        {% endif %}
+        <a href="{{ url_for('project.list', archived='true' if not show_archived else 'false') }}" 
+           class="btn btn-outline-secondary">
+            <i class="fas fa-archive me-1"></i> 
+            {{ 'Pokaż archiwum' if not show_archived else 'Pokaż aktywne' }}
+        </a>
+    </div>
+</div>
+<!-- Opcje sortowania -->
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <div class="d-flex align-items-center justify-content-between">
+            <div>
+                <span class="me-3">Sortuj według:</span>
+                <div class="btn-group btn-group-sm" role="group">
+                    <a href="{{ url_for('project.list', archived=show_archived, sort='created', order='desc' if sort_by != 'created' or order == 'asc' else 'asc') }}" 
+                       class="btn btn-outline-secondary {{ 'active' if sort_by == 'created' else '' }}">
+                        Data utworzenia
+                        {% if sort_by == 'created' %}
+                            <i class="fas fa-sort-{{ 'up' if order == 'asc' else 'down' }} sort-icon"></i>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('project.list', archived=show_archived, sort='deadline', order='asc' if sort_by != 'deadline' or order == 'desc' else 'desc') }}" 
+                       class="btn btn-outline-secondary {{ 'active' if sort_by == 'deadline' else '' }}">
+                        Termin realizacji
+                        {% if sort_by == 'deadline' %}
+                            <i class="fas fa-sort-{{ 'up' if order == 'asc' else 'down' }} sort-icon"></i>
+                        {% endif %}
+                    </a>
+                    <a href="{{ url_for('project.list', archived=show_archived, sort='priority', order='desc' if sort_by != 'priority' or order == 'asc' else 'asc') }}" 
+                       class="btn btn-outline-secondary {{ 'active' if sort_by == 'priority' else '' }}">
+                        Priorytet
+                        {% if sort_by == 'priority' %}
+                            <i class="fas fa-sort-{{ 'up' if order == 'asc' else 'down' }} sort-icon"></i>
+                        {% endif %}
+                    </a>
+                </div>
+            </div>
+            <div class="progress-legend">
+                <span><i class="fas fa-square legend-ordered"></i> Zamówione</span>
+                <span><i class="fas fa-square legend-received"></i> Otrzymane</span>
+            </div>
+        </div>
+    </div>
+</div>
+{% if projects %}
+<div class="row">
+    {% for project in projects %}
+    <div class="col-md-6 col-lg-4">
+        <div class="card project-card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <div class="d-flex align-items-center">
+                    <h5 class="card-title mb-0">{{ project.name }}</h5>
+                    {% if project.priority == 'very_urgent' %}
+                        <i class="fas fa-flag priority-flag priority-very-urgent" title="Bardzo pilny"></i>
+                    {% elif project.priority == 'urgent' %}
+                        <i class="fas fa-flag priority-flag priority-urgent" title="Pilny"></i>
+                    {% else %}
+                        <i class="fas fa-flag priority-flag priority-normal" title="Normalny"></i>
+                    {% endif %}
+                </div>
+                <span class="badge status-badge status-{{ project.status }}">{{ project.get_status_display() }}</span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex mb-3">
+                    {% if project.image_path %}
+                    <img src="{{ url_for('static', filename='uploads/models/' + project.image_path) }}" 
+                         alt="{{ project.chair_model.name if project.chair_model else 'Model' }}" 
+                         class="model-thumbnail me-3">
+                    {% else %}
+                    <div class="model-thumbnail me-3 bg-light d-flex align-items-center justify-content-center">
+                        <i class="fas fa-chair fa-2x text-secondary"></i>
+                    </div>
+                    {% endif %}
+                    
+                    <div>
+                        <p class="mb-1"><strong>Model:</strong> {{ project.chair_model.name if project.chair_model else 'N/A' }}</p>
+                        <p class="mb-1"><strong>Ilość:</strong> {{ project.quantity }}</p>
+                        <p class="mb-0">
+                            <strong>Termin:</strong> 
+                            {% set days_left = project.days_until_deadline() %}
+                            <span class="{% if days_left is not none and days_left < 7 %}deadline-warning{% elif days_left is not none and days_left < 14 %}deadline-soon{% endif %}">
+                                {{ project.deadline.strftime('%d.%m.%Y') }}
+                                {% if days_left is not none %}
+                                    ({% if days_left < 0 %}{{ -days_left }} dni po terminie{% elif days_left == 0 %}dziś{% elif days_left == 1 %}jutro{% else %}za {{ days_left }} dni{% endif %})
+                                {% endif %}
+                            </span>
+                        </p>
+                    </div>
+                </div>
+                <!-- Sekcja harmonogramu -->
+                {% if project.schedule %}
+                    <div class="mb-2">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <small class="text-muted">
+                                <i class="fas fa-calendar-alt me-1"></i>Harmonogram produkcji
+                            </small>
+                            <small class="text-muted">{{ project.schedule.get_progress_percentage() }}%</small>
+                        </div>
+                        <div class="progress schedule-progress">
+                            <div class="progress-bar bg-{{ 'success' if project.schedule.get_progress_percentage() > 75 else 'warning' if project.schedule.get_progress_percentage() > 25 else 'danger' }}" 
+                                 style="width: {{ project.schedule.get_progress_percentage() }}%"
+                                 data-bs-toggle="tooltip"
+                                 title="Postęp produkcji: {{ project.schedule.get_progress_percentage() }}%">
+                            </div>
+                        </div>
+                        
+                        <!-- Ikona ostrzeżenia jeśli są opóźnienia -->
+                        {% if project.schedule.stages|selectattr('status', 'equalto', 'delayed')|list %}
+                        <div class="text-center mt-1">
+                            <i class="fas fa-exclamation-triangle schedule-warning" 
+                               data-bs-toggle="tooltip" 
+                               title="Wykryto opóźnienia w produkcji"></i>
+                            <small class="text-danger">Opóźnienie</small>
+                        </div>
+                        {% endif %}
+                    </div>
+                {% else %}
+                    {% if project.status in ['approved', 'in_production'] and current_user.is_administrator() %}
+                    <div class="text-center mb-2">
+                        <a href="{{ url_for('timeline.project_schedule', project_id=project.id) }}" 
+                           class="btn btn-sm btn-outline-primary"
+                           data-bs-toggle="tooltip"
+                           title="Utwórz harmonogram">
+                            <i class="fas fa-calendar-plus me-1"></i>Utwórz harmonogram
+                        </a>
+                    </div>
+                    {% endif %}
+                {% endif %}
+                
+                <!-- POPRAWIONE OBLICZANIE PROCENTÓW -->
+                {% set total_parts = project.parts.count() + project.manual_parts.count() %}
+                {% if total_parts > 0 %}
+                    <!-- Obliczanie sum ilości części -->
+                    {% set total_required = namespace(value=0) %}
+                    {% set total_ordered = namespace(value=0) %}
+                    {% set total_received = namespace(value=0) %}
+                    
+                    <!-- Sumowanie części standardowych -->
+                    {% for part in project.parts %}
+                        {% if part.status not in ['submitted', 'rejected'] %}
+                            {% set total_required.value = total_required.value + part.required_quantity %}
+                            {% set total_ordered.value = total_ordered.value + (part.ordered_quantity|default(0)) %}
+                            {% set total_received.value = total_received.value + part.received_quantity %}
+                        {% endif %}
+                    {% endfor %}
+                    
+                    <!-- Sumowanie części ręcznych -->
+                    {% for part in project.manual_parts %}
+                        {% if part.status not in ['submitted', 'rejected'] %}
+                            {% set total_required.value = total_required.value + part.required_quantity %}
+                            {% set total_ordered.value = total_ordered.value + (part.ordered_quantity|default(0)) %}
+                            {% set total_received.value = total_received.value + part.received_quantity %}
+                        {% endif %}
+                    {% endfor %}
+                    
+                    <!-- Obliczanie procentów na podstawie ilości -->
+                    {% set ordering_percentage = ((total_ordered.value / total_required.value * 100)|int) if total_required.value > 0 else 0 %}
+                    {% set completion_percentage = ((total_received.value / total_required.value * 100)|int) if total_required.value > 0 else 0 %}
+                    
+                    <!-- Dwa oddzielne paski postępu -->
+                    <div class="progress-section">
+                        <!-- Pasek 1: Status zamówionych części -->
+                        <div class="progress-label d-flex justify-content-between">
+                            <span><i class="fas fa-shopping-cart me-1"></i> Części zamówione</span>
+                            <span>{{ ordering_percentage }}% ({{ total_ordered.value }}/{{ total_required.value }})</span>
+                        </div>
+                        <div class="progress small-progress mb-2">
+                            <div class="progress-bar progress-bar-ordered" 
+                                 role="progressbar" 
+                                 style="width: {{ ordering_percentage }}%;" 
+                                 aria-valuenow="{{ ordering_percentage }}" 
+                                 aria-valuemin="0" aria-valuemax="100">
+                                {% if ordering_percentage > 20 %}{{ ordering_percentage }}%{% endif %}
+                            </div>
+                        </div>
+                        
+                        <!-- Pasek 2: Status otrzymanych części -->
+                        <div class="progress-label d-flex justify-content-between">
+                            <span><i class="fas fa-check-circle me-1"></i> Części otrzymane</span>
+                            <span>{{ completion_percentage }}% ({{ total_received.value }}/{{ total_required.value }})</span>
+                        </div>
+                        <div class="progress small-progress">
+                            <div class="progress-bar progress-bar-received" 
+                                 role="progressbar" 
+                                 style="width: {{ completion_percentage }}%;" 
+                                 aria-valuenow="{{ completion_percentage }}" 
+                                 aria-valuemin="0" aria-valuemax="100">
+                                {% if completion_percentage > 20 %}{{ completion_percentage }}%{% endif %}
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <!-- Informacja gdy brak części -->
+                    {% if project.status in ['approved', 'in_progress'] %}
+                    <div class="no-parts-info">
+                        <i class="fas fa-info-circle"></i> Brak przypisanych części
+                    </div>
+                    {% endif %}
+                {% endif %}
+                
+                <!-- Podsumowanie zgłoszeń -->
+                {% if project.tickets.count() > 0 %}
+                <div class="ticket-summary">
+                    <i class="fas fa-ticket-alt text-primary"></i> Zgłoszenia: 
+                    {% if project.critical_tickets_count() > 0 %}
+                        <span class="text-danger">{{ project.critical_tickets_count() }} krytycznych</span>,
+                    {% endif %}
+                    <span class="text-warning">{{ project.open_tickets_count() }} otwartych</span>,
+                    <span class="text-info">{{ project.tickets.filter_by(status='in_progress').count() }} w trakcie</span>
+                </div>
+                {% endif %}
+                
+                <div class="d-grid gap-2 mt-2">
+                    <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-primary btn-sm">
+                        <i class="fas fa-eye me-1"></i> Zobacz Szczegóły
+                    </a>
+                    
+                    {% if project.status in ['approved', 'in_progress'] %}
+                    <a href="{{ url_for('production.card', project_id=project.id) }}" class="btn btn-outline-success btn-sm">
+                        <i class="fas fa-tasks me-1"></i> Karta Produkcyjna
+                    </a>
+                    {% endif %}
+                    
+                    <div class="btn-group btn-group-sm" role="group">
+                        <a href="{{ url_for('project.tickets', id=project.id) }}" 
+                           class="btn {% if project.has_unread_tickets() %}btn-tickets-unread{% elif project.open_tickets_count() > 0 %}btn-tickets-open{% else %}btn-outline-secondary{% endif %}">
+                            <i class="fas fa-ticket-alt me-1"></i> Zgłoszenia
+                            {% if project.has_unread_tickets() %}
+                                <span class="badge bg-white text-danger ticket-badge">{{ project.unread_tickets_count() }}</span>
+                            {% elif project.open_tickets_count() > 0 %}
+                                <span class="badge bg-white text-dark ticket-badge">{{ project.open_tickets_count() }}</span>
+                            {% endif %}
+                        </a>
+                        
+                        {% if project.schedule %}
+                        <a href="{{ url_for('timeline.project_schedule', project_id=project.id) }}" 
+                           class="btn btn-sm btn-info"
+                           data-bs-toggle="tooltip"
+                           title="Zobacz harmonogram">
+                            <i class="fas fa-calendar-alt"></i>
+                        </a>
+                        {% endif %}
+                        {% if not show_archived %}
+                            {% if project.status in ['submitted', 'rejected'] %}
+                            <a href="{{ url_for('project.edit', id=project.id) }}" 
+                               class="btn btn-outline-warning">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            <button type="button" class="btn btn-outline-danger" 
+                                    onclick="deleteProject({{ project.id }}, '{{ project.name }}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            {% endif %}
+                            
+                            {% if current_user.is_administrator() %}
+                            <div class="btn-group btn-group-sm" role="group">
+                                <button type="button" class="btn btn-outline-secondary dropdown-toggle" 
+                                        data-bs-toggle="dropdown" aria-expanded="false">
+                                    <i class="fas fa-flag"></i>
+                                </button>
+                                <ul class="dropdown-menu">
+                                    <li><h6 class="dropdown-header">Zmień priorytet</h6></li>
+                                    <li>
+                                        <form method="POST" action="{{ url_for('project.set_priority', id=project.id, priority='very_urgent') }}" style="display: inline;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="dropdown-item">
+                                                <i class="fas fa-flag priority-very-urgent me-2"></i> Bardzo pilny
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="POST" action="{{ url_for('project.set_priority', id=project.id, priority='urgent') }}" style="display: inline;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="dropdown-item">
+                                                <i class="fas fa-flag priority-urgent me-2"></i> Pilny
+                                            </button>
+                                        </form>
+                                    </li>
+                                    <li>
+                                        <form method="POST" action="{{ url_for('project.set_priority', id=project.id, priority='normal') }}" style="display: inline;">
+                                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                            <button type="submit" class="dropdown-item">
+                                                <i class="fas fa-flag priority-normal me-2"></i> Normalny
+                                            </button>
+                                        </form>
+                                    </li>
+                                </ul>
+                            </div>
+                            {% endif %}
+                            
+                            <button type="button" class="btn btn-outline-dark" 
+                                    onclick="archiveProject({{ project.id }}, '{{ project.name }}')"
+                                    title="Archiwizuj">
+                                <i class="fas fa-archive"></i>
+                            </button>
+                        {% else %}
+                            <button type="button" class="btn btn-outline-success" 
+                                    onclick="unarchiveProject({{ project.id }}, '{{ project.name }}')"
+                                    title="Przywróć">
+                                <i class="fas fa-undo"></i>
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            <div class="card-footer text-muted">
+                <small>
+                    Utworzono: {{ project.created_at.strftime('%d.%m.%Y') }}
+                    {% if show_archived and project.archived_at %}
+                    <br>Zarchiwizowano: {{ project.archived_at.strftime('%d.%m.%Y') }}
+                    {% endif %}
+                </small>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-info">
+    <i class="fas fa-info-circle me-2"></i> 
+    {{ 'Brak zarchiwizowanych projektów.' if show_archived else 'Nie znaleziono projektów. Utwórz swój pierwszy projekt, klikając przycisk "Nowy Projekt".' }}
+</div>
+{% endif %}
+<!-- Modal potwierdzenia usunięcia -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Potwierdź usunięcie</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Czy na pewno chcesz usunąć projekt "<span id="deleteProjectName"></span>"?</p>
+                <div class="alert alert-warning">
+                    <i class="fas fa-exclamation-triangle me-2"></i>
+                    Ta operacja jest nieodwracalna! Wszystkie dane projektu zostaną trwale usunięte.
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <form id="deleteForm" method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-danger">Usuń</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal potwierdzenia archiwizacji -->
+<div class="modal fade" id="archiveModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Potwierdź archiwizację</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <p>Czy na pewno chcesz zarchiwizować projekt "<span id="archiveProjectName"></span>"?</p>
+                <p class="text-muted">Projekt zostanie przeniesiony do archiwum i będzie można go przywrócić w każdej chwili.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                <form id="archiveForm" method="POST" style="display: inline;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button type="submit" class="btn btn-dark">Archiwizuj</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function deleteProject(id, name) {
+    document.getElementById('deleteProjectName').textContent = name;
+    document.getElementById('deleteForm').action = `/projects/${id}/delete`;
+    new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+
+function archiveProject(id, name) {
+    document.getElementById('archiveProjectName').textContent = name;
+    document.getElementById('archiveForm').action = `/projects/${id}/archive`;
+    new bootstrap.Modal(document.getElementById('archiveModal')).show();
+}
+
+function unarchiveProject(id, name) {
+    if (confirm(`Czy na pewno chcesz przywrócić projekt "${name}" z archiwum?`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/projects/${id}/unarchive`;
+        
+        const csrfToken = document.createElement('input');
+        csrfToken.type = 'hidden';
+        csrfToken.name = 'csrf_token';
+        csrfToken.value = '{{ csrf_token() }}';
+        
+        form.appendChild(csrfToken);
+        document.body.appendChild(form);
+        form.submit();
+    }
+}
+
+// Inicjalizacja tooltipów Bootstrap
+document.addEventListener('DOMContentLoaded', function() {
+    var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
+    var tooltipList = tooltipTriggerList.map(function (tooltipTriggerEl) {
+        return new bootstrap.Tooltip(tooltipTriggerEl);
+    });
+});
+</script>
+{% endblock %}

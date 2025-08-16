@@ -1,0 +1,260 @@
+<!--tickets.html-->
+{% extends "layout.html" %}
+
+{% block title %}Zgłoszenia - {{ project.name }}{% endblock %}
+
+{% block styles %}
+<style>
+.ticket-history {
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.history-item {
+    border-left: 3px solid #dee2e6;
+    padding-left: 1rem;
+    margin-bottom: 1rem;
+    position: relative;
+}
+
+.history-item::before {
+    content: '';
+    position: absolute;
+    left: -6px;
+    top: 0;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #6c757d;
+}
+
+.history-item.created::before { background: #28a745; }
+.history-item.status_changed::before { background: #ffc107; }
+.history-item.closed::before { background: #dc3545; }
+.history-item.assigned::before { background: #17a2b8; }
+
+.priority-badge {
+    font-size: 0.75rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.text-secondary { color: #6c757d !important; }
+.text-primary { color: #007bff !important; }
+.text-warning { color: #ffc107 !important; }
+.text-danger { color: #dc3545 !important; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Zgłoszenia: {{ project.name }}</h1>
+    <a href="{{ url_for('project.details', id=project.id) }}" class="btn btn-outline-primary">
+        <i class="fas fa-arrow-left me-1"></i> Powrót do projektu
+    </a>
+</div>
+
+<div class="row">
+    <div class="col-md-8">
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Lista zgłoszeń</h5>
+            </div>
+            <div class="card-body">
+                {% if tickets %}
+                <div class="table-responsive">
+                    <table class="table table-striped">
+                        <thead>
+                            <tr>
+                                <th>Tytuł</th>
+                                <th>Priorytet</th>
+                                <th>Status</th>
+                                <th>Utworzony przez</th>
+                                <th>Przypisany do</th>
+                                <th>Data utworzenia</th>
+                                <th>Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for ticket in tickets %}
+                            <tr id="ticket{{ ticket.id }}">
+                                <td>
+                                    {{ ticket.title }}
+                                    {% if not ticket.is_read %}
+                                        <span class="badge bg-danger ms-1">Nowe</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge priority-badge {{ ticket.get_priority_class() }}">
+                                        {{ ticket.get_priority_display() }}
+                                    </span>
+                                </td>
+                                <td>
+                                    <span class="badge {% if ticket.status == 'open' %}bg-danger{% elif ticket.status == 'in_progress' %}bg-warning{% else %}bg-success{% endif %}">
+                                        {{ ticket.get_status_display() }}
+                                    </span>
+                                </td>
+                                <td>{{ ticket.creator.username }}</td>
+                                <td>{{ ticket.assignee.username if ticket.assignee else 'Nieprzypisany' }}</td>
+                                <td>{{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                                <td>
+                                    <a href="#" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#ticketModal{{ ticket.id }}">
+                                        <i class="fas fa-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                            
+                            <!-- Modal for each ticket -->
+                            <div class="modal fade" id="ticketModal{{ ticket.id }}" tabindex="-1" aria-labelledby="ticketModalLabel{{ ticket.id }}" aria-hidden="true">
+                                <div class="modal-dialog modal-lg">
+                                    <div class="modal-content">
+                                        <div class="modal-header">
+                                            <h5 class="modal-title" id="ticketModalLabel{{ ticket.id }}">
+                                                {{ ticket.title }}
+                                                <span class="badge {{ ticket.get_priority_class() }} ms-2">{{ ticket.get_priority_display() }}</span>
+                                            </h5>
+                                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+                                        </div>
+                                        <div class="modal-body">
+                                            <div class="row">
+                                                <div class="col-md-6">
+                                                    <p><strong>Status:</strong> 
+                                                        <span class="badge {% if ticket.status == 'open' %}bg-danger{% elif ticket.status == 'in_progress' %}bg-warning{% else %}bg-success{% endif %}">
+                                                            {{ ticket.get_status_display() }}
+                                                        </span>
+                                                    </p>
+                                                    <p><strong>Utworzony przez:</strong> {{ ticket.creator.username }}</p>
+                                                    <p><strong>Przypisany do:</strong> {{ ticket.assignee.username if ticket.assignee else 'Nieprzypisany' }}</p>
+                                                </div>
+                                                <div class="col-md-6">
+                                                    <p><strong>Data utworzenia:</strong> {{ ticket.created_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                                                    <p><strong>Ostatnia aktualizacja:</strong> {{ ticket.updated_at.strftime('%Y-%m-%d %H:%M') if ticket.updated_at else 'Brak' }}</p>
+                                                    {% if ticket.closed_at %}
+                                                    <p><strong>Data zamknięcia:</strong> {{ ticket.closed_at.strftime('%Y-%m-%d %H:%M') }}</p>
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                            
+                                            <hr>
+                                            <h6>Opis:</h6>
+                                            <p>{{ ticket.description or 'Brak opisu' }}</p>
+                                            
+                                            <hr>
+                                            <h6>Historia zmian:</h6>
+                                            <div class="ticket-history">
+                                                {% if ticket.history.count() > 0 %}
+                                                    {% for history in ticket.history.all()|sort(attribute='created_at', reverse=True) %}
+                                                    <div class="history-item {{ history.action }}">
+                                                        <small class="text-muted">
+                                                            {{ history.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                                        </small>
+                                                        <br>
+                                                        <strong>{{ history.user.username }}</strong> {{ history.get_action_display() }}
+                                                        {% if history.details %}
+                                                            <br><small class="text-muted">{{ history.details }}</small>
+                                                        {% endif %}
+                                                    </div>
+                                                    {% endfor %}
+                                                {% else %}
+                                                    <p class="text-muted">Brak historii zmian</p>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                        <div class="modal-footer">
+                                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Zamknij</button>
+                                            {% if ticket.status == 'open' %}
+                                                <form method="POST" action="{{ url_for('project.update_ticket_status', project_id=project.id, ticket_id=ticket.id, status='in_progress') }}" style="display: inline;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <button type="submit" class="btn btn-warning">Oznacz jako "W trakcie"</button>
+                                                </form>
+                                            {% elif ticket.status == 'in_progress' %}
+                                                <form method="POST" action="{{ url_for('project.update_ticket_status', project_id=project.id, ticket_id=ticket.id, status='closed') }}" style="display: inline;">
+                                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                                    <button type="submit" class="btn btn-success">Oznacz jako "Zamknięty"</button>
+                                                </form>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="alert alert-info">
+                    <i class="fas fa-info-circle me-2"></i> Brak zgłoszeń dla tego projektu.
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Nowe zgłoszenie</h5>
+            </div>
+            <div class="card-body">
+                <form method="POST">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="mb-3">
+                        {{ form.title.label(class="form-label") }}
+                        {{ form.title(class="form-control") }}
+                        {% for error in form.title.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.description.label(class="form-label") }}
+                        {{ form.description(class="form-control", rows=5) }}
+                        {% for error in form.description.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="mb-3">
+                        {{ form.assigned_to.label(class="form-label") }}
+                        {{ form.assigned_to(class="form-select") }}
+                        {% for error in form.assigned_to.errors %}
+                            <div class="text-danger">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                    
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary") }}
+                    </div>
+                </form>
+            </div>
+        </div>
+        
+        <!-- Statystyki zgłoszeń -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5 class="card-title mb-0">Statystyki</h5>
+            </div>
+            <div class="card-body">
+                <div class="row text-center">
+                    <div class="col-6 mb-3">
+                        <h4 class="text-danger">{{ project.critical_tickets_count() }}</h4>
+                        <small class="text-muted">Krytyczne</small>
+                    </div>
+                    <div class="col-6 mb-3">
+                        <h4 class="text-warning">{{ project.open_tickets_count() }}</h4>
+                        <small class="text-muted">Otwarte</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-info">{{ project.tickets.filter_by(status='in_progress').count() }}</h4>
+                        <small class="text-muted">W trakcie</small>
+                    </div>
+                    <div class="col-6">
+                        <h4 class="text-success">{{ project.tickets.filter_by(status='closed').count() }}</h4>
+                        <small class="text-muted">Zamknięte</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "layout.html" %}
+
+{% block title %}Zarządzanie użytkownikami{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3">Zarządzanie użytkownikami</h1>
+    <a href="{{ url_for('admin.user_create') }}" class="btn btn-primary">
+        <i class="fas fa-user-plus me-1"></i> Dodaj użytkownika
+    </a>
+</div>
+
+<div class="card">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Lista użytkowników</h5>
+    </div>
+    <div class="card-body">
+        {% if users %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Nazwa użytkownika</th>
+                        <th>Email</th>
+                        <th>Rola</th>
+                        <th>Data utworzenia</th>
+                        <th>Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for user in users %}
+                    <tr>
+                        <td>{{ user.id }}</td>
+                        <td>{{ user.username }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>
+                            <span class="badge {% if user.role.name == 'administrator' %}bg-danger{% elif user.role.name == 'manager' %}bg-warning{% else %}bg-info{% endif %}">
+                                {% if user.role.name == 'administrator' %}Administrator{% elif user.role.name == 'manager' %}Menedżer{% else %}Pracownik{% endif %}
+                            </span>
+                        </td>
+                        <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
+                        <td>
+                            <a href="{{ url_for('admin.user_edit', id=user.id) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-edit"></i>
+                            </a>
+                            {% if user.id != current_user.id %}
+                            <button type="button" class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteUserModal{{ user.id }}">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    
+                    <!-- Modal for delete confirmation -->
+                    <div class="modal fade" id="deleteUserModal{{ user.id }}" tabindex="-1" aria-labelledby="deleteUserModalLabel{{ user.id }}" aria-hidden="true">
+                        <div class="modal-dialog">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <h5 class="modal-title" id="deleteUserModalLabel{{ user.id }}">Potwierdź usunięcie</h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p>Czy na pewno chcesz usunąć użytkownika <strong>{{ user.username }}</strong>?</p>
+                                    <p class="text-danger">Ta operacja jest nieodwracalna!</p>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                                    <form method="POST" action="{{ url_for('admin.user_delete', id=user.id) }}">
+                                        <button type="submit" class="btn btn-danger">Usuń</button>
+                                    </form>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            <i class="fas fa-info-circle me-2"></i> Brak użytkowników w bazie danych.
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<div class="card mt-4">
+    <div class="card-header">
+        <h5 class="card-title mb-0">Informacje o zarządzaniu użytkownikami</h5>
+    </div>
+    <div class="card-body">
+        <h6>Role użytkowników:</h6>
+        <ul>
+            <li><strong>Administrator</strong> - pełny dostęp do wszystkich funkcji systemu, zarządzanie użytkownikami, zatwierdzanie projektów.</li>
+            <li><strong>Menedżer</strong> - tworzenie i zarządzanie projektami, zarządzanie częściami i zamówieniami.</li>
+            <li><strong>Pracownik</strong> - podstawowy dostęp, tworzenie projektów, aktualizacja stanu części.</li>
+        </ul>
+        
+        <h6>Wskazówki:</h6>
+        <ul>
+            <li>Nie możesz usunąć swojego konta użytkownika.</li>
+            <li>Upewnij się, że zawsze istnieje przynajmniej jeden administrator w systemie.</li>
+            <li>Hasła są przechowywane w zaszyfrowanej formie i nie można ich odzyskać. W przypadku zapomnienia hasła, administrator musi je zresetować.</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
